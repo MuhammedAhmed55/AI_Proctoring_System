@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { Check, Laptop, Loader2, Moon, Sun } from "lucide-react";
@@ -25,11 +25,32 @@ import {
  */
 export function AppearanceSettings({ settings }: { settings: AppSettings }) {
   const router = useRouter();
-  const [isRefreshing, startTransition] = useTransition();
   const [saving, setSaving] = useState<keyof AppSettings | null>(null);
+  // Choices made in this session that the server hasn't confirmed yet.
+  //
+  // These controls are radios driven by `settings`, which is server state. On
+  // click React re-renders before the request finishes, forcing `checked` back
+  // to the previous value — so the option you just picked appears to jump back
+  // to the old one. Overlaying the pending choice keeps the selection where the
+  // user put it; a failed save removes it again so the control reverts to what
+  // is actually stored.
+  const [pending, setPending] = useState<Partial<AppSettings>>({});
+
+  // Once the refresh lands, `settings` already carries these values, so the
+  // overlay becomes a no-op rather than something that has to be cleared.
+  const current: AppSettings = { ...settings, ...pending };
+
+  function discard(field: keyof AppSettings) {
+    setPending((prev) => {
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
 
   async function save(patch: Partial<AppSettings>, label: string) {
     const field = Object.keys(patch)[0] as keyof AppSettings;
+    setPending((prev) => ({ ...prev, ...patch }));
     setSaving(field);
     try {
       const res = await fetch("/api/admin/settings", {
@@ -39,19 +60,23 @@ export function AppearanceSettings({ settings }: { settings: AppSettings }) {
       });
       const json = await res.json();
       if (!res.ok) {
+        discard(field);
         toast.error(json.message ?? "Could not save that setting.");
         return;
       }
       toast.success(`${label} updated`, { description: "Applied across the application." });
-      startTransition(() => router.refresh());
+      router.refresh();
     } catch {
+      discard(field);
       toast.error("Network error. Please check your connection and try again.");
     } finally {
       setSaving(null);
     }
   }
 
-  const busy = (field: keyof AppSettings) => saving === field || isRefreshing;
+  // Only the group actually being saved is disabled. Folding the refresh in
+  // here too would freeze every picker on the page after each change.
+  const busy = (field: keyof AppSettings) => saving === field;
 
   return (
     <div className="flex flex-col gap-6">
@@ -61,7 +86,7 @@ export function AppearanceSettings({ settings }: { settings: AppSettings }) {
         title="Light themes"
         description="Used whenever the interface is in light mode."
         themes={LIGHT_THEMES}
-        selected={settings.light_theme}
+        selected={current.light_theme}
         busy={busy("light_theme")}
         scheme="light"
         onSelect={(id) => save({ light_theme: id as AppSettings["light_theme"] }, "Light theme")}
@@ -71,26 +96,26 @@ export function AppearanceSettings({ settings }: { settings: AppSettings }) {
         title="Dark themes"
         description="Used whenever the interface is in dark mode."
         themes={DARK_THEMES}
-        selected={settings.dark_theme}
+        selected={current.dark_theme}
         busy={busy("dark_theme")}
         scheme="dark"
         onSelect={(id) => save({ dark_theme: id as AppSettings["dark_theme"] }, "Dark theme")}
       />
 
       <AccentPicker
-        selected={settings.accent}
+        selected={current.accent}
         busy={busy("accent")}
         onSelect={(id) => save({ accent: id as AppSettings["accent"] }, "Accent colour")}
       />
 
       <GradientPicker
-        selected={settings.gradient}
+        selected={current.gradient}
         busy={busy("gradient")}
         onSelect={(id) => save({ gradient: id as AppSettings["gradient"] }, "Gradient")}
       />
 
       <FontPicker
-        selected={settings.font}
+        selected={current.font}
         busy={busy("font")}
         onSelect={(id) => save({ font: id as AppSettings["font"] }, "Font")}
       />
