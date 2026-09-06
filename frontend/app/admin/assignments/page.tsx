@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { AssignmentsTabs } from "@/components/admin/assignments-tabs";
-import { PageHeader } from "@/components/admin/page-header";
+import { PageHeader } from "@/components/shared/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { adminService } from "@/lib/services/admin.service";
 import type {

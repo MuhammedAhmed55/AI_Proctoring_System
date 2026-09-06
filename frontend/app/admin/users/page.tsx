@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { CreateUserDialog } from "@/components/admin/create-user-dialog";
-import { PageHeader } from "@/components/admin/page-header";
+import { PageHeader } from "@/components/shared/page-header";
 import { UsersTable } from "@/components/admin/users-table";
 import { createClient } from "@/lib/supabase/server";
 import { canCreateUsers } from "@/lib/supabase/admin";

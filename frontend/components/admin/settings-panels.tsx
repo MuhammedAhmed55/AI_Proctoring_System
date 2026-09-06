@@ -3,7 +3,7 @@
 import { Rows3, Rows4 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import { useAdminPreferences, type Density } from "@/components/admin/admin-preferences";
+import { useUiPreferences, type Density } from "@/components/shared/ui-preferences";
 import { useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
@@ -98,7 +98,7 @@ function ChoiceGroup<T extends string>({
 }
 
 export function DensitySetting() {
-  const { density, setDensity, ready } = useAdminPreferences();
+  const { density, setDensity, ready } = useUiPreferences();
 
   return (
     <ChoiceGroup

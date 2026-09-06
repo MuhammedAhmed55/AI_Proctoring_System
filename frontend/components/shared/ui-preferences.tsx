@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } f
 
 export type Density = "comfortable" | "compact";
 
-const DENSITY_KEY = "proctorai:admin:density";
+const DENSITY_KEY = "proctorai:ui:density";
 
 /**
  * A localStorage-backed external store.
@@ -83,16 +83,16 @@ interface PreferencesValue {
 
 const PreferencesContext = createContext<PreferencesValue | null>(null);
 
-export function useAdminPreferences() {
+export function useUiPreferences() {
   const context = useContext(PreferencesContext);
   if (!context) {
-    throw new Error("useAdminPreferences must be used within AdminPreferences.");
+    throw new Error("useUiPreferences must be used within UiPreferences.");
   }
   return context;
 }
 
 /**
- * Per-device admin console preferences.
+ * Per-device console preferences, shared by the admin and teacher shells.
  *
  * Only density lives here now. Theme, accent, gradient, and font are GLOBAL
  * application settings owned by the administrator and stored in
@@ -102,7 +102,7 @@ export function useAdminPreferences() {
  * Density stays local on purpose: how tightly one person wants tables packed
  * on their own screen is not a decision to impose on the whole institution.
  */
-export function AdminPreferences({ children }: { children: React.ReactNode }) {
+export function UiPreferences({ children }: { children: React.ReactNode }) {
   const density = useSyncExternalStore(
     densityStore.subscribe,
     densityStore.getSnapshot,

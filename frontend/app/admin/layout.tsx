@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 
-import { AdminPreferences } from "@/components/admin/admin-preferences";
+import { UiPreferences } from "@/components/shared/ui-preferences";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { AdminTopbar } from "@/components/admin/admin-topbar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -18,7 +18,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
 
   return (
-    <AdminPreferences>
+    <UiPreferences>
       <TooltipProvider>
         <SidebarProvider defaultOpen={defaultOpen}>
           <AdminSidebar profile={profile} />
@@ -28,6 +28,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </SidebarInset>
         </SidebarProvider>
       </TooltipProvider>
-    </AdminPreferences>
+    </UiPreferences>
   );
 }

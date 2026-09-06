@@ -4,7 +4,7 @@ import { useState } from "react";
 import { BookOpen, ClipboardList, Layers } from "lucide-react";
 
 import { ResourceManager } from "@/components/admin/resource-manager";
-import { SegmentedTabPanel, SegmentedTabs } from "@/components/admin/segmented-tabs";
+import { SegmentedTabPanel, SegmentedTabs } from "@/components/shared/segmented-tabs";
 import type {
   AcademicSession,
   Program,

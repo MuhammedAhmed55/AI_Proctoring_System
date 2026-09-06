@@ -2,12 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ScrollText } from "lucide-react";
 
-import { formatWhen } from "@/components/admin/activity-list";
-import { EmptyState } from "@/components/admin/empty-state";
-import { PageHeader } from "@/components/admin/page-header";
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { adminService } from "@/lib/services/admin.service";
-import { cn } from "@/lib/utils";
+import { cn, formatWhen } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Audit logs — ProctorAI Admin" };
 

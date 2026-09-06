@@ -1,25 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  BookOpen,
-  Building2,
-  ClipboardCheck,
-  ClipboardList,
-  GraduationCap,
-  Layers,
-  MonitorPlay,
-  UserCheck,
-  Users,
-} from "lucide-react";
+import { GraduationCap, UserCheck, Users } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/server";
 import { adminService } from "@/lib/services/admin.service";
 import { ActivityList } from "@/components/admin/activity-list";
-import { MetricCard } from "@/components/admin/metric-card";
-import { PageHeader } from "@/components/admin/page-header";
+import { MetricCard } from "@/components/shared/metric-card";
+import { PageHeader } from "@/components/shared/page-header";
 import { RecentUsers } from "@/components/admin/recent-users";
-import { Section } from "@/components/admin/section";
-import { SystemOverview } from "@/components/admin/system-overview";
+import { Section } from "@/components/shared/section";
 import type { Profile } from "@/lib/types/auth";
 
 export const metadata: Metadata = { title: "Dashboard — ProctorAI Admin" };
@@ -27,13 +16,12 @@ export const metadata: Metadata = { title: "Dashboard — ProctorAI Admin" };
 export default async function AdminDashboardPage() {
   const supabase = await createClient();
 
-  const [stats, activity, recentUsers, approvedUsers, assignmentCount] = await Promise.all([
+  const [stats, activity, recentUsers, approvedUsers] = await Promise.all([
     adminService.getStats(supabase),
     adminService.listAuditLogs(supabase, 6, 0),
     adminService.listUsers(supabase, { pageSize: 5 }),
     // pageSize 1: we only want the total, not the rows.
     adminService.listUsers(supabase, { status: "APPROVED", pageSize: 1 }),
-    adminService.countResource(supabase, "teacher_assignments"),
   ]);
 
   const pending = stats.pending_approvals;
@@ -105,26 +93,6 @@ export default async function AdminDashboardPage() {
           <RecentUsers rows={recentUsers.rows as Profile[]} />
         </Section>
       </div>
-
-      <Section title="System overview" description="Academic structure and platform totals">
-        <SystemOverview
-          items={[
-            { label: "Students", value: stats.total_students, icon: GraduationCap },
-            { label: "Teachers", value: stats.total_teachers, icon: Users },
-            { label: "Pending approvals", value: pending, icon: ClipboardCheck },
-            { label: "Departments", value: stats.total_departments, icon: Building2 },
-            { label: "Subjects", value: stats.total_subjects, icon: BookOpen },
-            { label: "Sections", value: stats.total_sections, icon: Layers },
-            { label: "Teaching assignments", value: assignmentCount, icon: ClipboardList },
-            {
-              label: "Active exams",
-              value: stats.active_exams,
-              icon: MonitorPlay,
-              note: "Available with the Exams module",
-            },
-          ]}
-        />
-      </Section>
     </>
   );
 }

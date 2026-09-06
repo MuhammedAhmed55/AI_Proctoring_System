@@ -1,23 +1,8 @@
 import { Activity } from "lucide-react";
 
-import { EmptyState } from "@/components/admin/empty-state";
+import { EmptyState } from "@/components/shared/empty-state";
 import type { AuditLog } from "@/lib/types/admin";
-import { cn } from "@/lib/utils";
-
-export function formatWhen(iso: string) {
-  const date = new Date(iso);
-  const diffMs = Date.now() - date.getTime();
-  const mins = Math.round(diffMs / 60000);
-
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.round(hours / 24);
-  if (days < 7) return `${days}d ago`;
-
-  return date.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
-}
+import { cn, formatWhen } from "@/lib/utils";
 
 /** Colour-codes the dot by outcome so the feed can be scanned, not read. */
 const ACTION_DOTS: Record<string, string> = {

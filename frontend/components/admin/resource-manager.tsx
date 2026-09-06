@@ -21,9 +21,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { DataTable, type Column } from "@/components/admin/data-table";
-import { ConfirmDialog } from "@/components/admin/confirm-dialog";
-import { CheckboxField, SelectField, TextField } from "@/components/admin/field";
+import { DataTable, type Column } from "@/components/shared/data-table";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { CheckboxField, SelectField, TextField } from "@/components/shared/field";
 import { FormAlert } from "@/components/auth/form-parts";
 
 export interface FieldDef {

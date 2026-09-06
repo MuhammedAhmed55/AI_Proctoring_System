@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Building2, CalendarRange, GraduationCap, Layers, Network } from "lucide-react";
 
 import { ResourceManager } from "@/components/admin/resource-manager";
-import { SegmentedTabPanel, SegmentedTabs } from "@/components/admin/segmented-tabs";
+import { SegmentedTabPanel, SegmentedTabs } from "@/components/shared/segmented-tabs";
 import type {
   AcademicSession,
   Department,

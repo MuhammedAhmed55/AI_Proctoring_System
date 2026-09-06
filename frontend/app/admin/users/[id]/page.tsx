@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
-import { Section } from "@/components/admin/section";
-import { UserAvatar } from "@/components/admin/user-avatar";
+import { Section } from "@/components/shared/section";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { RoleCell, StatusPill } from "@/components/admin/status-pill";
 import { createClient } from "@/lib/supabase/server";
 import { adminService } from "@/lib/services/admin.service";

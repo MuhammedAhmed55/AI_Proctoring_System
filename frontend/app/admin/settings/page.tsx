@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { Bell, Info, Lock } from "lucide-react";
 
 import { AppearanceSettings } from "@/components/admin/appearance-settings";
-import { PageHeader } from "@/components/admin/page-header";
-import { Section } from "@/components/admin/section";
-import { EmptyState } from "@/components/admin/empty-state";
+import { PageHeader } from "@/components/shared/page-header";
+import { Section } from "@/components/shared/section";
+import { EmptyState } from "@/components/shared/empty-state";
 import {
   DensitySetting,
   SettingGroup,

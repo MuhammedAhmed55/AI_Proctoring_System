@@ -20,9 +20,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { DataTable, type Column } from "@/components/admin/data-table";
-import { ConfirmDialog } from "@/components/admin/confirm-dialog";
-import { IdentityCell } from "@/components/admin/user-avatar";
+import { DataTable, type Column } from "@/components/shared/data-table";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { IdentityCell } from "@/components/shared/user-avatar";
 import { RoleCell, StatusPill } from "@/components/admin/status-pill";
 import { FormAlert } from "@/components/auth/form-parts";
 import type { Profile, Role } from "@/lib/types/auth";

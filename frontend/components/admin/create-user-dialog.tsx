@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { SelectField, TextField, type SelectOption } from "@/components/admin/field";
+import { SelectField, TextField, type SelectOption } from "@/components/shared/field";
 import { FormAlert } from "@/components/auth/form-parts";
 import { cn } from "@/lib/utils";
 

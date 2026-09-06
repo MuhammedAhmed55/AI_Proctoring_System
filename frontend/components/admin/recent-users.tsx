@@ -1,11 +1,11 @@
 import Link from "next/link";
 
-import { IdentityCell } from "@/components/admin/user-avatar";
+import { IdentityCell } from "@/components/shared/user-avatar";
 import { RoleCell, StatusPill } from "@/components/admin/status-pill";
-import { formatWhen } from "@/components/admin/activity-list";
-import { EmptyState } from "@/components/admin/empty-state";
+import { EmptyState } from "@/components/shared/empty-state";
 import { UserPlus } from "lucide-react";
 import type { Profile } from "@/lib/types/auth";
+import { formatWhen } from "@/lib/utils";
 
 /**
  * A list, not a table and not a stack of cards — the dashboard only needs
