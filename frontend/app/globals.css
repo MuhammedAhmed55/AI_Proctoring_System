@@ -7,7 +7,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter);
+  /* --font-app is chosen by [data-font] below; it is never a literal family. */
+  --font-sans: var(--font-app);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -68,6 +69,33 @@
   }
 }
 
+/* =====================================================================
+ * THEME SYSTEM
+ * =====================================================================
+ * Every colour in the app resolves through these tokens — no component
+ * hardcodes a palette value. The administrator's choices are stored in
+ * public.app_settings and rendered onto <html> by the root layout as
+ * data-light-theme / data-dark-theme / data-accent / data-gradient /
+ * data-font. Because they are server-rendered there is no flash and no
+ * hydration mismatch.
+ *
+ * CASCADE ORDER MATTERS. Blocks appear in this file as:
+ *   1. :root                                    default light   (0,1,0)
+ *   2. .dark                                    default dark    (0,1,0)
+ *   3. :root:not(.dark)[data-light-theme=x]     light presets   (0,3,0)
+ *   4. :root.dark[data-dark-theme=x]            dark presets    (0,3,0)
+ *   5. :root:not(.dark)[data-accent=x]          accent, light   (0,3,0)
+ *   6. :root.dark[data-accent=x]                accent, dark    (0,3,0)
+ *
+ * Presets and accents share a specificity, so 5/6 win on source order and
+ * an explicit accent overrides the preset's primary. The :not(.dark) /
+ * .dark qualifiers keep a light preset from leaking into dark mode, which
+ * a bare :root[data-light-theme] (0,2,0) would do by outranking .dark.
+ *
+ * A value of "default" (or accent "auto") intentionally matches no block
+ * and falls through to :root / .dark.
+ * ===================================================================== */
+
 :root {
   --background: oklch(0.985 0.006 220);
   --foreground: oklch(0.18 0.025 225);
@@ -93,8 +121,6 @@
   --chart-4: oklch(0.62 0.18 30);
   --chart-5: oklch(0.55 0.025 220);
   --radius: 0.5rem;
-  --cta-start: oklch(0.52 0.14 190);
-  --cta-end: oklch(0.42 0.12 220);
   --sidebar: oklch(0.975 0.008 220);
   --sidebar-foreground: oklch(0.18 0.025 225);
   --sidebar-primary: oklch(0.52 0.14 190);
@@ -103,6 +129,10 @@
   --sidebar-accent-foreground: oklch(0.25 0.04 215);
   --sidebar-border: oklch(0.9 0.012 220);
   --sidebar-ring: oklch(0.58 0.14 190);
+
+  /* Default font; overridden by [data-font]. The stack after the variable is
+     the fallback used before the webfont loads, or if it fails. */
+  --font-app: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 .dark {
@@ -129,8 +159,6 @@
   --chart-3: oklch(0.78 0.13 90);
   --chart-4: oklch(0.72 0.16 30);
   --chart-5: oklch(0.75 0.02 220);
-  --cta-start: oklch(0.44 0.12 195);
-  --cta-end: oklch(0.3 0.09 225);
   --sidebar: oklch(0.13 0.022 225);
   --sidebar-foreground: oklch(0.97 0.006 220);
   --sidebar-primary: oklch(0.72 0.14 190);
@@ -139,6 +167,511 @@
   --sidebar-accent-foreground: oklch(0.95 0.008 220);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.72 0.14 190);
+}
+
+/* ---------------------------------------------------------------------
+ * 3. Light theme presets
+ * ------------------------------------------------------------------- */
+
+:root:not(.dark)[data-light-theme="ocean"] {
+  --background: oklch(0.98 0.012 240);
+  --foreground: oklch(0.2 0.04 250);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.04 250);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.04 250);
+  --primary: oklch(0.5 0.16 250);
+  --primary-foreground: oklch(0.99 0.008 240);
+  --secondary: oklch(0.945 0.025 245);
+  --secondary-foreground: oklch(0.27 0.05 248);
+  --muted: oklch(0.945 0.02 240);
+  --muted-foreground: oklch(0.47 0.035 245);
+  --accent: oklch(0.92 0.04 245);
+  --accent-foreground: oklch(0.27 0.05 248);
+  --destructive: oklch(0.58 0.21 25);
+  --border: oklch(0.89 0.02 240);
+  --input: oklch(0.89 0.02 240);
+  --ring: oklch(0.56 0.16 250);
+  --chart-1: oklch(0.56 0.16 250);
+  --chart-2: oklch(0.64 0.14 225);
+  --chart-3: oklch(0.68 0.13 195);
+  --chart-4: oklch(0.6 0.17 285);
+  --chart-5: oklch(0.55 0.03 245);
+  --sidebar: oklch(0.965 0.016 242);
+  --sidebar-foreground: oklch(0.2 0.04 250);
+  --sidebar-primary: oklch(0.5 0.16 250);
+  --sidebar-primary-foreground: oklch(0.99 0.008 240);
+  --sidebar-accent: oklch(0.92 0.04 245);
+  --sidebar-accent-foreground: oklch(0.27 0.05 248);
+  --sidebar-border: oklch(0.89 0.02 240);
+  --sidebar-ring: oklch(0.56 0.16 250);
+}
+
+:root:not(.dark)[data-light-theme="emerald"] {
+  --background: oklch(0.985 0.01 150);
+  --foreground: oklch(0.19 0.03 160);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.19 0.03 160);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.19 0.03 160);
+  --primary: oklch(0.52 0.13 158);
+  --primary-foreground: oklch(0.99 0.008 150);
+  --secondary: oklch(0.95 0.022 155);
+  --secondary-foreground: oklch(0.26 0.04 158);
+  --muted: oklch(0.95 0.018 155);
+  --muted-foreground: oklch(0.46 0.03 158);
+  --accent: oklch(0.925 0.04 155);
+  --accent-foreground: oklch(0.26 0.04 158);
+  --destructive: oklch(0.58 0.21 25);
+  --border: oklch(0.895 0.018 155);
+  --input: oklch(0.895 0.018 155);
+  --ring: oklch(0.58 0.13 158);
+  --chart-1: oklch(0.58 0.13 158);
+  --chart-2: oklch(0.65 0.13 175);
+  --chart-3: oklch(0.7 0.14 120);
+  --chart-4: oklch(0.62 0.16 60);
+  --chart-5: oklch(0.55 0.025 158);
+  --sidebar: oklch(0.968 0.014 152);
+  --sidebar-foreground: oklch(0.19 0.03 160);
+  --sidebar-primary: oklch(0.52 0.13 158);
+  --sidebar-primary-foreground: oklch(0.99 0.008 150);
+  --sidebar-accent: oklch(0.925 0.04 155);
+  --sidebar-accent-foreground: oklch(0.26 0.04 158);
+  --sidebar-border: oklch(0.895 0.018 155);
+  --sidebar-ring: oklch(0.58 0.13 158);
+}
+
+:root:not(.dark)[data-light-theme="violet"] {
+  --background: oklch(0.985 0.008 300);
+  --foreground: oklch(0.19 0.03 300);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.19 0.03 300);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.19 0.03 300);
+  --primary: oklch(0.52 0.19 295);
+  --primary-foreground: oklch(0.99 0.006 300);
+  --secondary: oklch(0.95 0.02 300);
+  --secondary-foreground: oklch(0.26 0.04 298);
+  --muted: oklch(0.955 0.015 300);
+  --muted-foreground: oklch(0.46 0.03 300);
+  --accent: oklch(0.93 0.035 298);
+  --accent-foreground: oklch(0.26 0.04 298);
+  --destructive: oklch(0.58 0.21 25);
+  --border: oklch(0.9 0.016 300);
+  --input: oklch(0.9 0.016 300);
+  --ring: oklch(0.58 0.19 295);
+  --chart-1: oklch(0.58 0.19 295);
+  --chart-2: oklch(0.64 0.16 320);
+  --chart-3: oklch(0.68 0.14 265);
+  --chart-4: oklch(0.62 0.17 350);
+  --chart-5: oklch(0.55 0.025 300);
+  --sidebar: oklch(0.97 0.012 300);
+  --sidebar-foreground: oklch(0.19 0.03 300);
+  --sidebar-primary: oklch(0.52 0.19 295);
+  --sidebar-primary-foreground: oklch(0.99 0.006 300);
+  --sidebar-accent: oklch(0.93 0.035 298);
+  --sidebar-accent-foreground: oklch(0.26 0.04 298);
+  --sidebar-border: oklch(0.9 0.016 300);
+  --sidebar-ring: oklch(0.58 0.19 295);
+}
+
+:root:not(.dark)[data-light-theme="rose"] {
+  --background: oklch(0.988 0.008 15);
+  --foreground: oklch(0.2 0.03 15);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.03 15);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.03 15);
+  --primary: oklch(0.55 0.19 15);
+  --primary-foreground: oklch(0.99 0.006 15);
+  --secondary: oklch(0.955 0.02 15);
+  --secondary-foreground: oklch(0.27 0.04 15);
+  --muted: oklch(0.955 0.016 15);
+  --muted-foreground: oklch(0.47 0.03 15);
+  --accent: oklch(0.935 0.035 15);
+  --accent-foreground: oklch(0.27 0.04 15);
+  --destructive: oklch(0.55 0.21 30);
+  --border: oklch(0.905 0.016 15);
+  --input: oklch(0.905 0.016 15);
+  --ring: oklch(0.6 0.19 15);
+  --chart-1: oklch(0.6 0.19 15);
+  --chart-2: oklch(0.66 0.16 40);
+  --chart-3: oklch(0.62 0.17 345);
+  --chart-4: oklch(0.7 0.14 70);
+  --chart-5: oklch(0.55 0.025 15);
+  --sidebar: oklch(0.972 0.012 15);
+  --sidebar-foreground: oklch(0.2 0.03 15);
+  --sidebar-primary: oklch(0.55 0.19 15);
+  --sidebar-primary-foreground: oklch(0.99 0.006 15);
+  --sidebar-accent: oklch(0.935 0.035 15);
+  --sidebar-accent-foreground: oklch(0.27 0.04 15);
+  --sidebar-border: oklch(0.905 0.016 15);
+  --sidebar-ring: oklch(0.6 0.19 15);
+}
+
+:root:not(.dark)[data-light-theme="amber"] {
+  --background: oklch(0.99 0.012 80);
+  --foreground: oklch(0.21 0.03 70);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.03 70);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.03 70);
+  /* L .54 not .58: at .58 this sits at 4.29:1 against --primary-foreground,
+     just under WCAG AA 4.5 for button labels. */
+  --primary: oklch(0.54 0.14 65);
+  --primary-foreground: oklch(0.99 0.008 80);
+  --secondary: oklch(0.96 0.025 80);
+  --secondary-foreground: oklch(0.28 0.04 70);
+  --muted: oklch(0.96 0.02 80);
+  --muted-foreground: oklch(0.48 0.03 70);
+  --accent: oklch(0.94 0.045 80);
+  --accent-foreground: oklch(0.28 0.04 70);
+  --destructive: oklch(0.55 0.21 25);
+  --border: oklch(0.91 0.02 80);
+  --input: oklch(0.91 0.02 80);
+  --ring: oklch(0.6 0.14 65);
+  --chart-1: oklch(0.6 0.14 65);
+  --chart-2: oklch(0.68 0.14 95);
+  --chart-3: oklch(0.6 0.17 35);
+  --chart-4: oklch(0.66 0.12 130);
+  --chart-5: oklch(0.55 0.025 70);
+  --sidebar: oklch(0.975 0.018 80);
+  --sidebar-foreground: oklch(0.21 0.03 70);
+  --sidebar-primary: oklch(0.54 0.14 65);
+  --sidebar-primary-foreground: oklch(0.99 0.008 80);
+  --sidebar-accent: oklch(0.94 0.045 80);
+  --sidebar-accent-foreground: oklch(0.28 0.04 70);
+  --sidebar-border: oklch(0.91 0.02 80);
+  --sidebar-ring: oklch(0.6 0.14 65);
+}
+
+/* ---------------------------------------------------------------------
+ * 4. Dark theme presets
+ * ------------------------------------------------------------------- */
+
+:root.dark[data-dark-theme="midnight"] {
+  --background: oklch(0.07 0.015 275);
+  --foreground: oklch(0.96 0.008 275);
+  --card: oklch(0.12 0.022 275);
+  --card-foreground: oklch(0.96 0.008 275);
+  --popover: oklch(0.12 0.022 275);
+  --popover-foreground: oklch(0.96 0.008 275);
+  --primary: oklch(0.7 0.16 275);
+  --primary-foreground: oklch(0.07 0.015 275);
+  --secondary: oklch(0.19 0.025 275);
+  --secondary-foreground: oklch(0.94 0.01 275);
+  --muted: oklch(0.15 0.022 275);
+  --muted-foreground: oklch(0.67 0.028 275);
+  --accent: oklch(0.24 0.04 275);
+  --accent-foreground: oklch(0.94 0.01 275);
+  --destructive: oklch(0.7 0.19 25);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.7 0.16 275);
+  --chart-1: oklch(0.7 0.16 275);
+  --chart-2: oklch(0.74 0.14 240);
+  --chart-3: oklch(0.76 0.13 310);
+  --chart-4: oklch(0.72 0.15 200);
+  --chart-5: oklch(0.72 0.02 275);
+  --sidebar: oklch(0.095 0.018 275);
+  --sidebar-foreground: oklch(0.96 0.008 275);
+  --sidebar-primary: oklch(0.7 0.16 275);
+  --sidebar-primary-foreground: oklch(0.07 0.015 275);
+  --sidebar-accent: oklch(0.24 0.04 275);
+  --sidebar-accent-foreground: oklch(0.94 0.01 275);
+  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-ring: oklch(0.7 0.16 275);
+}
+
+:root.dark[data-dark-theme="ocean"] {
+  --background: oklch(0.11 0.028 245);
+  --foreground: oklch(0.96 0.01 240);
+  --card: oklch(0.16 0.035 245);
+  --card-foreground: oklch(0.96 0.01 240);
+  --popover: oklch(0.16 0.035 245);
+  --popover-foreground: oklch(0.96 0.01 240);
+  --primary: oklch(0.72 0.15 250);
+  --primary-foreground: oklch(0.11 0.028 245);
+  --secondary: oklch(0.23 0.035 245);
+  --secondary-foreground: oklch(0.94 0.012 240);
+  --muted: oklch(0.19 0.03 245);
+  --muted-foreground: oklch(0.68 0.03 243);
+  --accent: oklch(0.27 0.045 245);
+  --accent-foreground: oklch(0.94 0.012 240);
+  --destructive: oklch(0.7 0.19 25);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.72 0.15 250);
+  --chart-1: oklch(0.72 0.15 250);
+  --chart-2: oklch(0.75 0.13 215);
+  --chart-3: oklch(0.78 0.12 190);
+  --chart-4: oklch(0.72 0.16 285);
+  --chart-5: oklch(0.74 0.025 245);
+  --sidebar: oklch(0.14 0.03 245);
+  --sidebar-foreground: oklch(0.96 0.01 240);
+  --sidebar-primary: oklch(0.72 0.15 250);
+  --sidebar-primary-foreground: oklch(0.11 0.028 245);
+  --sidebar-accent: oklch(0.27 0.045 245);
+  --sidebar-accent-foreground: oklch(0.94 0.012 240);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.72 0.15 250);
+}
+
+:root.dark[data-dark-theme="emerald"] {
+  --background: oklch(0.1 0.022 160);
+  --foreground: oklch(0.96 0.01 155);
+  --card: oklch(0.15 0.028 160);
+  --card-foreground: oklch(0.96 0.01 155);
+  --popover: oklch(0.15 0.028 160);
+  --popover-foreground: oklch(0.96 0.01 155);
+  --primary: oklch(0.74 0.15 158);
+  --primary-foreground: oklch(0.1 0.022 160);
+  --secondary: oklch(0.22 0.03 160);
+  --secondary-foreground: oklch(0.94 0.012 155);
+  --muted: oklch(0.18 0.025 160);
+  --muted-foreground: oklch(0.68 0.028 158);
+  --accent: oklch(0.26 0.04 158);
+  --accent-foreground: oklch(0.94 0.012 155);
+  --destructive: oklch(0.7 0.19 25);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.74 0.15 158);
+  --chart-1: oklch(0.74 0.15 158);
+  --chart-2: oklch(0.77 0.13 180);
+  --chart-3: oklch(0.8 0.14 125);
+  --chart-4: oklch(0.74 0.15 75);
+  --chart-5: oklch(0.74 0.022 158);
+  --sidebar: oklch(0.13 0.024 160);
+  --sidebar-foreground: oklch(0.96 0.01 155);
+  --sidebar-primary: oklch(0.74 0.15 158);
+  --sidebar-primary-foreground: oklch(0.1 0.022 160);
+  --sidebar-accent: oklch(0.26 0.04 158);
+  --sidebar-accent-foreground: oklch(0.94 0.012 155);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.74 0.15 158);
+}
+
+:root.dark[data-dark-theme="violet"] {
+  --background: oklch(0.1 0.025 300);
+  --foreground: oklch(0.96 0.01 300);
+  --card: oklch(0.15 0.032 300);
+  --card-foreground: oklch(0.96 0.01 300);
+  --popover: oklch(0.15 0.032 300);
+  --popover-foreground: oklch(0.96 0.01 300);
+  --primary: oklch(0.74 0.16 295);
+  --primary-foreground: oklch(0.1 0.025 300);
+  --secondary: oklch(0.22 0.035 300);
+  --secondary-foreground: oklch(0.94 0.012 300);
+  --muted: oklch(0.18 0.028 300);
+  --muted-foreground: oklch(0.68 0.03 300);
+  --accent: oklch(0.26 0.045 298);
+  --accent-foreground: oklch(0.94 0.012 300);
+  --destructive: oklch(0.7 0.19 25);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.74 0.16 295);
+  --chart-1: oklch(0.74 0.16 295);
+  --chart-2: oklch(0.77 0.14 322);
+  --chart-3: oklch(0.76 0.13 265);
+  --chart-4: oklch(0.74 0.15 350);
+  --chart-5: oklch(0.74 0.022 300);
+  --sidebar: oklch(0.13 0.028 300);
+  --sidebar-foreground: oklch(0.96 0.01 300);
+  --sidebar-primary: oklch(0.74 0.16 295);
+  --sidebar-primary-foreground: oklch(0.1 0.025 300);
+  --sidebar-accent: oklch(0.26 0.045 298);
+  --sidebar-accent-foreground: oklch(0.94 0.012 300);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.74 0.16 295);
+}
+
+/* ---------------------------------------------------------------------
+ * 5/6. Accent override
+ * ------------------------------------------------------------------- */
+/* Only --primary/--ring and their sidebar twins move. Surfaces stay with the
+ * theme preset, which is what keeps every combination readable: the accent
+ * can never darken a background or wash out body text. Lightness is held in
+ * a band that keeps --primary-foreground legible on top in both modes. */
+
+:root:not(.dark)[data-accent="teal"] {
+  --primary: oklch(0.52 0.14 190);
+  --ring: oklch(0.58 0.14 190);
+  --sidebar-primary: oklch(0.52 0.14 190);
+  --sidebar-ring: oklch(0.58 0.14 190);
+}
+:root.dark[data-accent="teal"] {
+  --primary: oklch(0.72 0.14 190);
+  --ring: oklch(0.72 0.14 190);
+  --sidebar-primary: oklch(0.72 0.14 190);
+  --sidebar-ring: oklch(0.72 0.14 190);
+}
+
+:root:not(.dark)[data-accent="blue"] {
+  --primary: oklch(0.52 0.16 255);
+  --ring: oklch(0.58 0.16 255);
+  --sidebar-primary: oklch(0.52 0.16 255);
+  --sidebar-ring: oklch(0.58 0.16 255);
+}
+:root.dark[data-accent="blue"] {
+  --primary: oklch(0.7 0.15 255);
+  --ring: oklch(0.7 0.15 255);
+  --sidebar-primary: oklch(0.7 0.15 255);
+  --sidebar-ring: oklch(0.7 0.15 255);
+}
+
+:root:not(.dark)[data-accent="violet"] {
+  --primary: oklch(0.52 0.19 295);
+  --ring: oklch(0.58 0.19 295);
+  --sidebar-primary: oklch(0.52 0.19 295);
+  --sidebar-ring: oklch(0.58 0.19 295);
+}
+:root.dark[data-accent="violet"] {
+  --primary: oklch(0.72 0.17 295);
+  --ring: oklch(0.72 0.17 295);
+  --sidebar-primary: oklch(0.72 0.17 295);
+  --sidebar-ring: oklch(0.72 0.17 295);
+}
+
+:root:not(.dark)[data-accent="emerald"] {
+  --primary: oklch(0.52 0.13 158);
+  --ring: oklch(0.58 0.13 158);
+  --sidebar-primary: oklch(0.52 0.13 158);
+  --sidebar-ring: oklch(0.58 0.13 158);
+}
+:root.dark[data-accent="emerald"] {
+  --primary: oklch(0.74 0.15 158);
+  --ring: oklch(0.74 0.15 158);
+  --sidebar-primary: oklch(0.74 0.15 158);
+  --sidebar-ring: oklch(0.74 0.15 158);
+}
+
+:root:not(.dark)[data-accent="amber"] {
+  /* See the amber preset above: L .58 falls just short of AA on white. */
+  --primary: oklch(0.54 0.14 65);
+  --ring: oklch(0.6 0.14 65);
+  --sidebar-primary: oklch(0.54 0.14 65);
+  --sidebar-ring: oklch(0.6 0.14 65);
+}
+:root.dark[data-accent="amber"] {
+  --primary: oklch(0.76 0.14 65);
+  --ring: oklch(0.76 0.14 65);
+  --sidebar-primary: oklch(0.76 0.14 65);
+  --sidebar-ring: oklch(0.76 0.14 65);
+}
+
+:root:not(.dark)[data-accent="rose"] {
+  --primary: oklch(0.55 0.19 15);
+  --ring: oklch(0.6 0.19 15);
+  --sidebar-primary: oklch(0.55 0.19 15);
+  --sidebar-ring: oklch(0.6 0.19 15);
+}
+:root.dark[data-accent="rose"] {
+  --primary: oklch(0.72 0.17 15);
+  --ring: oklch(0.72 0.17 15);
+  --sidebar-primary: oklch(0.72 0.17 15);
+  --sidebar-ring: oklch(0.72 0.17 15);
+}
+
+/* --primary-foreground must track --primary's lightness, not the theme's.
+ * In light mode primary sits around L .5-.58 so white text is correct; in
+ * dark mode it sits around L .7-.76, so the foreground flips to near-black.
+ * Both are already handled by the preset blocks, so nothing more is needed
+ * here — this note exists so the pairing is not "fixed" by accident. */
+
+/* ---------------------------------------------------------------------
+ * 7. Gradients
+ * ------------------------------------------------------------------- */
+/* Two stops plus a ready-made image. Used sparingly — brand mark, a
+ * highlighted metric, the marketing CTA — never as a page background. */
+
+:root {
+  --gradient-from: var(--primary);
+  --gradient-to: color-mix(in oklch, var(--primary), var(--foreground) 22%);
+  --cta-start: var(--gradient-from);
+  --cta-end: var(--gradient-to);
+}
+
+/* Deliberately NOT :root-scoped. The same attribute on a child element
+ * re-points the stops for that subtree, which is how the settings screen
+ * previews an option without applying it. */
+[data-gradient="none"] {
+  --gradient-to: var(--gradient-from);
+}
+
+[data-gradient="ocean"] {
+  --gradient-from: oklch(0.6 0.13 195);
+  --gradient-to: oklch(0.45 0.15 255);
+}
+
+[data-gradient="aurora"] {
+  --gradient-from: oklch(0.62 0.14 165);
+  --gradient-to: oklch(0.52 0.18 295);
+}
+
+[data-gradient="sunset"] {
+  --gradient-from: oklch(0.72 0.15 70);
+  --gradient-to: oklch(0.56 0.19 15);
+}
+
+[data-gradient="violet"] {
+  --gradient-from: oklch(0.55 0.18 285);
+  --gradient-to: oklch(0.58 0.2 330);
+}
+
+/* Dark mode lifts each stop so a gradient stays visible against a dark
+   surface without becoming a glare. Both forms are needed: the attribute
+   sits on <html> itself for the global setting, and on a descendant for a
+   preview swatch. */
+.dark[data-gradient="ocean"], .dark [data-gradient="ocean"] {
+  --gradient-from: oklch(0.72 0.13 195);
+  --gradient-to: oklch(0.58 0.15 255);
+}
+.dark[data-gradient="aurora"], .dark [data-gradient="aurora"] {
+  --gradient-from: oklch(0.74 0.14 165);
+  --gradient-to: oklch(0.66 0.17 295);
+}
+.dark[data-gradient="sunset"], .dark [data-gradient="sunset"] {
+  --gradient-from: oklch(0.8 0.14 70);
+  --gradient-to: oklch(0.68 0.18 15);
+}
+.dark[data-gradient="violet"], .dark [data-gradient="violet"] {
+  --gradient-from: oklch(0.68 0.17 285);
+  --gradient-to: oklch(0.7 0.18 330);
+}
+
+/* ---------------------------------------------------------------------
+ * 8. Fonts
+ * ------------------------------------------------------------------- */
+/* Only the selected family's next/font className is rendered by the root
+ * layout, so exactly one webfont is requested per page load. Not :root-scoped,
+ * so a settings preview row can set data-font on itself and genuinely render
+ * in that family. A family whose className was not applied falls through to
+ * the system stack — which is exactly what a preview should show. */
+
+[data-font="geist"] {
+  --font-app: var(--font-geist), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+[data-font="jakarta"] {
+  --font-app: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+[data-font="dm-sans"] {
+  --font-app: var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+[data-font="manrope"] {
+  --font-app: var(--font-manrope), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+[data-font="poppins"] {
+  --font-app: var(--font-poppins), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+/* ---------------------------------------------------------------------
+ * 9. Admin interface density (per-device, localStorage)
+ * ------------------------------------------------------------------- */
+
+:root[data-density="compact"] {
+  /* Tailwind v4 spacing utilities are calc(var(--spacing) * n), so tightening
+     this one value compacts padding, gaps, and heights consistently. */
+  --spacing: 0.22rem;
 }
 
 @layer base {
@@ -152,61 +685,23 @@
     @apply font-sans;
   }
 }
-/* ---------------------------------------------------------------------
- * Admin appearance preferences
- * ---------------------------------------------------------------------
- * Set by AdminPreferences on <html> from the values stored in localStorage.
- * These override the palette above rather than duplicating it, so light/dark
- * and the accent choice stay a single system.
- *
- * Specificity note: `:root[data-accent=...]` (0,2,0) outranks `.dark` (0,1,0),
- * so the dark overrides below are written as `.dark` + attribute to win.
- */
 
-:root[data-density="compact"] {
-  /* Tailwind v4 spacing utilities are calc(var(--spacing) * n), so tightening
-     this one value compacts padding, gaps, and heights consistently. */
-  --spacing: 0.22rem;
-}
-
-:root[data-accent="blue"] {
-  --primary: oklch(0.52 0.16 255);
-  --ring: oklch(0.58 0.16 255);
-  --sidebar-primary: oklch(0.52 0.16 255);
-  --sidebar-ring: oklch(0.58 0.16 255);
-}
-:root[data-accent="blue"].dark {
-  --primary: oklch(0.7 0.15 255);
-  --ring: oklch(0.7 0.15 255);
-  --sidebar-primary: oklch(0.7 0.15 255);
-  --sidebar-ring: oklch(0.7 0.15 255);
-  --primary-foreground: oklch(0.1 0.018 225);
-}
-
-:root[data-accent="violet"] {
-  --primary: oklch(0.52 0.19 295);
-  --ring: oklch(0.58 0.19 295);
-  --sidebar-primary: oklch(0.52 0.19 295);
-  --sidebar-ring: oklch(0.58 0.19 295);
-}
-:root[data-accent="violet"].dark {
-  --primary: oklch(0.72 0.17 295);
-  --ring: oklch(0.72 0.17 295);
-  --sidebar-primary: oklch(0.72 0.17 295);
-  --sidebar-ring: oklch(0.72 0.17 295);
-  --primary-foreground: oklch(0.1 0.018 225);
-}
-
-:root[data-accent="amber"] {
-  --primary: oklch(0.58 0.15 65);
-  --ring: oklch(0.64 0.15 65);
-  --sidebar-primary: oklch(0.58 0.15 65);
-  --sidebar-ring: oklch(0.64 0.15 65);
-}
-:root[data-accent="amber"].dark {
-  --primary: oklch(0.76 0.14 65);
-  --ring: oklch(0.76 0.14 65);
-  --sidebar-primary: oklch(0.76 0.14 65);
-  --sidebar-ring: oklch(0.76 0.14 65);
-  --primary-foreground: oklch(0.1 0.018 225);
+@layer utilities {
+  /* The one sanctioned way to paint the chosen gradient.
+   *
+   * The stops are read here rather than through a precomputed
+   * --gradient-accent variable on purpose: var() inside a custom property is
+   * substituted where that property is DECLARED, so an inherited
+   * --gradient-accent would always carry :root's stops and a nearer
+   * data-gradient ancestor could never override it. Resolving on the element
+   * is what lets the settings screen preview each option. */
+  .bg-gradient-accent {
+    background-image: linear-gradient(135deg, var(--gradient-from), var(--gradient-to));
+  }
+  .text-gradient-accent {
+    background-image: linear-gradient(135deg, var(--gradient-from), var(--gradient-to));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
 }

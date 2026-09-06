@@ -1,37 +1,42 @@
 import type { Metadata } from "next";
 import { Bell, Info, Lock } from "lucide-react";
 
+import { AppearanceSettings } from "@/components/admin/appearance-settings";
 import { PageHeader } from "@/components/admin/page-header";
 import { Section } from "@/components/admin/section";
 import { EmptyState } from "@/components/admin/empty-state";
 import {
-  AccentSetting,
   DensitySetting,
   SettingGroup,
   SettingRow,
   SidebarSetting,
-  ThemeSetting,
 } from "@/components/admin/settings-panels";
+import { PREVIEW_FONT_CLASSES } from "@/lib/fonts";
 import { requireRole } from "@/lib/services/session.service";
+import { getAppSettings } from "@/lib/services/settings.service";
 
 export const metadata: Metadata = { title: "Settings — ProctorAI Admin" };
 
 /**
- * Appearance is the only section with writable settings, because it's the only
- * one the current architecture can honour: colour scheme goes through the
- * existing next-themes provider, and accent/density/sidebar are per-device
- * display state. Notifications and Security are reported, not toggled — there
- * is no settings table, and a switch that silently does nothing is worse than
- * an honest read-only panel.
+ * Appearance is global: theme presets, accent, gradient, and font live in
+ * public.app_settings and apply to every visitor, including signed-out ones.
+ * Only an administrator can change them — the RPC behind the save re-checks
+ * is_admin() server-side, so a student or teacher calling the endpoint
+ * directly gets a 403.
+ *
+ * Density and sidebar stay per-device in localStorage; they describe one
+ * person's screen, not the institution's brand. Notifications and Security
+ * are reported rather than toggled — there is no backend for them, and a
+ * switch that silently does nothing is worse than an honest read-only panel.
  */
 export default async function AdminSettingsPage() {
-  const profile = await requireRole("ADMIN");
+  const [profile, settings] = await Promise.all([requireRole("ADMIN"), getAppSettings()]);
 
   return (
     <>
       <PageHeader
         title="Settings"
-        description="Appearance preferences and the security posture this deployment is running with."
+        description="Appearance for the whole application, your own console preferences, and the security posture this deployment runs with."
       />
 
       <Section title="General" description="Application and account information">
@@ -51,20 +56,19 @@ export default async function AdminSettingsPage() {
         </SettingGroup>
       </Section>
 
-      <Section title="Appearance" description="Applies to this browser only">
+      <Section
+        title="Appearance"
+        description="Applies to every user of the application, signed in or not"
+      >
+        {/* Every family's CSS variable is defined here — and only here — so
+            each font option can be previewed in its real typeface. */}
+        <div className={`rounded-lg border border-border bg-card p-5 ${PREVIEW_FONT_CLASSES}`}>
+          <AppearanceSettings settings={settings} />
+        </div>
+      </Section>
+
+      <Section title="Console preferences" description="Saved in this browser, just for you">
         <SettingGroup>
-          <SettingRow
-            title="Colour scheme"
-            description="Follow your operating system, or pick one explicitly."
-          >
-            <ThemeSetting />
-          </SettingRow>
-          <SettingRow
-            title="Accent colour"
-            description="Used for primary actions, links, and the active navigation item."
-          >
-            <AccentSetting />
-          </SettingRow>
           <SettingRow
             title="Interface density"
             description="Compact tightens spacing throughout the admin console."
@@ -100,11 +104,15 @@ export default async function AdminSettingsPage() {
           />
           <SecurityRow
             title="Privileged actions"
-            detail="Approvals, rejections, and role changes run through SECURITY DEFINER functions that re-check your role server-side."
+            detail="Approvals, rejections, role changes, user creation, and appearance changes all run through SECURITY DEFINER functions that re-check your role server-side."
           />
           <SecurityRow
             title="Self-modification guard"
             detail="You cannot change your own role, reject your own account, or deactivate yourself."
+          />
+          <SecurityRow
+            title="Service-role key"
+            detail="Held server-side only, used solely to create the auth record for a new user. It is never sent to the browser."
           />
           <SecurityRow
             title="Audit log"

@@ -5,13 +5,16 @@ import { createClient } from "@/lib/supabase/server";
 import { adminService } from "@/lib/services/admin.service";
 import { AuthServiceError } from "@/lib/services/auth.service";
 import {
+  appSettingsSchema,
   approveUserSchema,
   assignRoleSchema,
+  createUserSchema,
   isResourceSlug,
   rejectUserSchema,
   RESOURCES,
   setUserActiveSchema,
 } from "@/lib/validators/admin.validators";
+import { invalidateAppSettings } from "@/lib/services/settings.service";
 
 function errorResponse(error: unknown) {
   if (error instanceof z.ZodError) {
@@ -91,6 +94,33 @@ export const adminController = {
       const input = assignRoleSchema.parse(await request.json());
       const profile = await adminService.assignRole(supabase, input.userId, input.role);
       return NextResponse.json({ data: profile });
+    } catch (error) {
+      return errorResponse(error);
+    }
+  },
+
+  async createUser(request: Request) {
+    try {
+      const supabase = await guard();
+      const input = createUserSchema.parse(await request.json());
+      const profile = await adminService.createUser(supabase, input);
+      return NextResponse.json({ data: profile }, { status: 201 });
+    } catch (error) {
+      return errorResponse(error);
+    }
+  },
+
+  // --- global appearance settings ---
+
+  async updateAppSettings(request: Request) {
+    try {
+      const supabase = await guard();
+      const input = appSettingsSchema.parse(await request.json());
+      const settings = await adminService.updateAppSettings(supabase, input);
+      // These are rendered by the root layout from a cached read, so the
+      // cache has to be dropped or the change won't show until it expires.
+      invalidateAppSettings();
+      return NextResponse.json({ data: settings });
     } catch (error) {
       return errorResponse(error);
     }

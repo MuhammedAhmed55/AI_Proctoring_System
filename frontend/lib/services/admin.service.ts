@@ -1,9 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { createAdminClient } from "@/lib/supabase/admin";
 import { adminRepository } from "@/lib/repositories/admin.repository";
 import { academicRepository } from "@/lib/repositories/academic.repository";
 import { AuthServiceError } from "@/lib/services/auth.service";
 import type { UserDetail, UserFilters } from "@/lib/types/admin";
+import type { CreateUserInput } from "@/lib/validators/admin.validators";
 import type { Role } from "@/lib/types/auth";
 
 /**
@@ -49,6 +51,15 @@ function toFriendlyError(message: string): string {
   }
   if (lower.includes("only approved")) {
     return "That action only applies to approved users.";
+  }
+  if (lower.includes("already been set up")) {
+    return "That account already exists and has been set up.";
+  }
+  if (lower.includes("app_settings_") && lower.includes("valid")) {
+    return "That appearance option is not recognised.";
+  }
+  if (lower.includes("only student or teacher can be created")) {
+    return "Only students and teachers can be created here.";
   }
 
   return "Something went wrong. Please try again.";
@@ -116,6 +127,86 @@ export const adminService = {
 
   assignRole(supabase: SupabaseClient, userId: string, role: Role) {
     return adminRepository.assignRole(supabase, userId, role).then(unwrap);
+  },
+
+  /**
+   * Creates a user in two stages, because only the first needs privileged
+   * credentials:
+   *
+   *   1. The auth.users row, via the service-role client. This is the only
+   *      thing the anon key cannot do. The signup trigger (migration 004)
+   *      creates the matching profiles row.
+   *   2. Everything else, via public.admin_create_user() called on the
+   *      ADMIN'S session — so assert_admin() runs and the audit entry names
+   *      the real actor.
+   *
+   * If stage 2 fails the auth user is deleted again, otherwise a failed
+   * attempt would leave an account that can sign in but has no role and no
+   * onboarding record.
+   */
+  async createUser(supabase: SupabaseClient, input: CreateUserInput) {
+    const admin = createAdminClient();
+    const blank = (value?: string) => (value && value.trim() !== "" ? value.trim() : null);
+
+    const { data: created, error: authError } = await admin.auth.admin.createUser({
+      email: input.email,
+      password: input.password,
+      // The administrator vouches for this address; without this the account
+      // cannot sign in while "Confirm email" is enabled on the project.
+      email_confirm: true,
+      user_metadata: { full_name: input.fullName },
+    });
+
+    if (authError || !created?.user) {
+      const message = authError?.message ?? "Could not create the account.";
+      console.error("[adminService.createUser] auth:", message);
+      if (/already|exists|registered|duplicate/i.test(message)) {
+        throw new AuthServiceError("An account with that email already exists.", 409);
+      }
+      if (/password/i.test(message)) {
+        throw new AuthServiceError(message, 400);
+      }
+      throw new AuthServiceError("Could not create the account. Please try again.", 400);
+    }
+
+    try {
+      return await adminRepository
+        .createUserProfile(supabase, {
+          userId: created.user.id,
+          role: input.role,
+          fullName: input.fullName,
+          status: input.status,
+          phone: blank(input.phone),
+          studentId: blank(input.studentId),
+          departmentId: blank(input.departmentId),
+          programId: blank(input.programId),
+          academicSessionId: blank(input.academicSessionId),
+          sectionId: blank(input.sectionId),
+          employeeId: blank(input.employeeId),
+          qualification: blank(input.qualification),
+        })
+        .then(unwrap);
+    } catch (error) {
+      // Roll the auth user back so the admin can simply try again.
+      const { error: cleanupError } = await admin.auth.admin.deleteUser(created.user.id);
+      if (cleanupError) {
+        console.error(
+          "[adminService.createUser] profile setup failed AND cleanup failed for",
+          created.user.id,
+          cleanupError.message,
+        );
+      }
+      throw error;
+    }
+  },
+
+  // --- global appearance settings ---
+
+  async updateAppSettings(
+    supabase: SupabaseClient,
+    values: Record<string, string | undefined>,
+  ) {
+    return unwrap(await adminRepository.updateAppSettings(supabase, values));
   },
 
   // --- generic academic CRUD ---

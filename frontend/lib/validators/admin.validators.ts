@@ -1,5 +1,13 @@
 import { z } from "zod";
 
+import {
+  ACCENTS,
+  DARK_THEMES,
+  FONTS,
+  GRADIENTS,
+  LIGHT_THEMES,
+} from "@/lib/types/settings";
+
 const uuid = z.uuid("Invalid id");
 const name = (max = 120) => z.string().trim().min(1, "Required").max(max);
 const code = z
@@ -94,6 +102,64 @@ export const subjectEnrollmentSchema = z.object({
   student_id: uuid,
   subject_id: uuid,
 });
+
+
+// ---------------------------------------------------------------------
+// Admin-provisioned users
+// ---------------------------------------------------------------------
+
+/**
+ * The admin supplies the account and its academic placement in one step.
+ * Role-specific fields are optional here and simply ignored by
+ * public.admin_create_user() for the other role, which keeps this a single
+ * flat schema rather than a discriminated union the generic form would have
+ * to special-case. The database validates the parts that actually matter
+ * (role, status, and every foreign key).
+ */
+export const createUserSchema = z.object({
+  email: z.email("Enter a valid email address").trim().toLowerCase(),
+  fullName: z.string().trim().min(2, "Enter the person's full name").max(120),
+  // Supabase Auth's own floor is 6; ask for a little more since an admin is
+  // choosing this on someone else's behalf.
+  password: z.string().min(8, "Use at least 8 characters").max(72),
+  phone: z.string().trim().max(32).optional().or(z.literal("")),
+  role: z.enum(["STUDENT", "TEACHER"]),
+  status: z.enum(["APPROVED", "PENDING_APPROVAL"]).default("APPROVED"),
+
+  // student
+  studentId: z.string().trim().max(64).optional().or(z.literal("")),
+  departmentId: uuid.optional().or(z.literal("")),
+  programId: uuid.optional().or(z.literal("")),
+  academicSessionId: uuid.optional().or(z.literal("")),
+  sectionId: uuid.optional().or(z.literal("")),
+
+  // teacher
+  employeeId: z.string().trim().max(64).optional().or(z.literal("")),
+  qualification: z.string().trim().max(160).optional().or(z.literal("")),
+});
+
+export type CreateUserInput = z.infer<typeof createUserSchema>;
+
+// ---------------------------------------------------------------------
+// Global appearance settings
+// ---------------------------------------------------------------------
+// Mirrors the CHECK constraints in migration 013. Every field is optional so
+// the settings form can PATCH a single control.
+
+const idsOf = <T extends readonly { id: string }[]>(list: T) =>
+  list.map((item) => item.id) as [string, ...string[]];
+
+export const appSettingsSchema = z
+  .object({
+    light_theme: z.enum(idsOf(LIGHT_THEMES)).optional(),
+    dark_theme: z.enum(idsOf(DARK_THEMES)).optional(),
+    accent: z.enum(idsOf(ACCENTS)).optional(),
+    gradient: z.enum(idsOf(GRADIENTS)).optional(),
+    font: z.enum(idsOf(FONTS)).optional(),
+  })
+  .refine((value) => Object.values(value).some((v) => v !== undefined), {
+    message: "No settings were provided",
+  });
 
 /** Maps a resource slug to its schema + table, for the generic CRUD route. */
 export const RESOURCES = {

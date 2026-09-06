@@ -99,4 +99,71 @@ export const adminRepository = {
       .rpc("admin_assign_role", { p_user_id: userId, p_role: role })
       .single<Profile>();
   },
+
+  /**
+   * Fills in the profile of a freshly created auth user. Runs as the
+   * administrator, so assert_admin() and the audit log apply — the
+   * service-role client is only ever used for the auth.users row itself.
+   */
+  async createUserProfile(
+    supabase: SupabaseClient,
+    args: {
+      userId: string;
+      role: "STUDENT" | "TEACHER";
+      fullName: string;
+      status: "APPROVED" | "PENDING_APPROVAL";
+      phone?: string | null;
+      studentId?: string | null;
+      departmentId?: string | null;
+      programId?: string | null;
+      academicSessionId?: string | null;
+      sectionId?: string | null;
+      employeeId?: string | null;
+      qualification?: string | null;
+    },
+  ) {
+    return supabase
+      .rpc("admin_create_user", {
+        p_user_id: args.userId,
+        p_role: args.role,
+        p_full_name: args.fullName,
+        p_status: args.status,
+        p_phone: args.phone ?? null,
+        p_student_id: args.studentId ?? null,
+        p_department_id: args.departmentId ?? null,
+        p_program_id: args.programId ?? null,
+        p_academic_session_id: args.academicSessionId ?? null,
+        p_section_id: args.sectionId ?? null,
+        p_employee_id: args.employeeId ?? null,
+        p_qualification: args.qualification ?? null,
+      })
+      .single<Profile>();
+  },
+
+  // --- global appearance settings ---
+
+  async getAppSettings(supabase: SupabaseClient) {
+    return supabase.from("app_settings").select("*").eq("id", true).single();
+  },
+
+  async updateAppSettings(
+    supabase: SupabaseClient,
+    values: {
+      light_theme?: string;
+      dark_theme?: string;
+      accent?: string;
+      gradient?: string;
+      font?: string;
+    },
+  ) {
+    return supabase
+      .rpc("admin_update_app_settings", {
+        p_light_theme: values.light_theme ?? null,
+        p_dark_theme: values.dark_theme ?? null,
+        p_accent: values.accent ?? null,
+        p_gradient: values.gradient ?? null,
+        p_font: values.font ?? null,
+      })
+      .single();
+  },
 };

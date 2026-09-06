@@ -2,17 +2,8 @@
 
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 
-export const ACCENTS = [
-  { id: "teal", label: "Teal", swatch: "oklch(0.52 0.14 190)" },
-  { id: "blue", label: "Blue", swatch: "oklch(0.52 0.16 255)" },
-  { id: "violet", label: "Violet", swatch: "oklch(0.52 0.19 295)" },
-  { id: "amber", label: "Amber", swatch: "oklch(0.58 0.15 65)" },
-] as const;
-
-export type Accent = (typeof ACCENTS)[number]["id"];
 export type Density = "comfortable" | "compact";
 
-const ACCENT_KEY = "proctorai:admin:accent";
 const DENSITY_KEY = "proctorai:admin:density";
 
 /**
@@ -76,21 +67,15 @@ function createPreferenceStore<T extends string>(
   };
 }
 
-const isAccent = (value: string | null): value is Accent =>
-  ACCENTS.some((accent) => accent.id === value);
-
 const isDensity = (value: string | null): value is Density =>
   value === "comfortable" || value === "compact";
 
-const accentStore = createPreferenceStore<Accent>(ACCENT_KEY, "teal", isAccent);
 const densityStore = createPreferenceStore<Density>(DENSITY_KEY, "comfortable", isDensity);
 
 const emptySubscribe = () => () => {};
 
 interface PreferencesValue {
-  accent: Accent;
   density: Density;
-  setAccent: (accent: Accent) => void;
   setDensity: (density: Density) => void;
   /** False during SSR and the first client render, so controls don't flash. */
   ready: boolean;
@@ -107,19 +92,17 @@ export function useAdminPreferences() {
 }
 
 /**
- * Appearance preferences that have no backing table. Colour scheme stays with
- * next-themes — this only adds the settings it doesn't cover, written to <html>
- * as data attributes that globals.css keys off.
+ * Per-device admin console preferences.
  *
- * Persistence is localStorage because these are per-device display choices;
- * inventing a settings table would mean inventing backend the app doesn't have.
+ * Only density lives here now. Theme, accent, gradient, and font are GLOBAL
+ * application settings owned by the administrator and stored in
+ * public.app_settings — they are rendered onto <html> by the root layout so
+ * every visitor sees them, which localStorage could never do.
+ *
+ * Density stays local on purpose: how tightly one person wants tables packed
+ * on their own screen is not a decision to impose on the whole institution.
  */
 export function AdminPreferences({ children }: { children: React.ReactNode }) {
-  const accent = useSyncExternalStore(
-    accentStore.subscribe,
-    accentStore.getSnapshot,
-    accentStore.getServerSnapshot,
-  );
   const density = useSyncExternalStore(
     densityStore.subscribe,
     densityStore.getSnapshot,
@@ -131,15 +114,9 @@ export function AdminPreferences({ children }: { children: React.ReactNode }) {
     () => false,
   );
 
-  // Writing to the DOM is exactly what an effect is for. Teal and comfortable
-  // are the stylesheet defaults, so the attribute is removed rather than set —
-  // that keeps the DOM honest about what is actually overridden.
-  useEffect(() => {
-    const root = document.documentElement;
-    if (accent === "teal") root.removeAttribute("data-accent");
-    else root.setAttribute("data-accent", accent);
-  }, [accent]);
-
+  // Writing to the DOM is exactly what an effect is for. "comfortable" is the
+  // stylesheet default, so the attribute is removed rather than set — that
+  // keeps the DOM honest about what is actually overridden.
   useEffect(() => {
     const root = document.documentElement;
     if (density === "comfortable") root.removeAttribute("data-density");
@@ -147,14 +124,8 @@ export function AdminPreferences({ children }: { children: React.ReactNode }) {
   }, [density]);
 
   const value = useMemo(
-    () => ({
-      accent,
-      density,
-      setAccent: accentStore.set,
-      setDensity: densityStore.set,
-      ready,
-    }),
-    [accent, density, ready],
+    () => ({ density, setDensity: densityStore.set, ready }),
+    [density, ready],
   );
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
