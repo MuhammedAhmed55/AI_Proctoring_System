@@ -62,6 +62,14 @@ function toFriendlyError(message: string): string {
   if (lower.includes("not authorized")) {
     return "You do not have access to that test.";
   }
+  if (lower.includes("row-level security")) {
+    // Almost always a partially applied migration: RLS enabled with no policy
+    // attached. Say so, rather than leaving a dead end.
+    return (
+      "The database rejected this write. If this is a fresh setup, re-run " +
+      "supabase/migrations/017 — it re-creates the access policies."
+    );
+  }
   if (lower.includes("violates foreign key") && lower.includes("still referenced")) {
     return "This record is still in use and cannot be deleted.";
   }
@@ -242,17 +250,15 @@ export const teacherService = {
    * foreign key on public.tests refuses any pair this teacher was not assigned,
    * so a forged id fails at the database rather than being filtered in the UI.
    */
-  async createTest(supabase: SupabaseClient, teacherId: string, input: CreateTestInput) {
+  async createTest(supabase: SupabaseClient, input: CreateTestInput) {
     return unwrap(
       await teacherRepository.createTest(supabase, {
-        teacher_id: teacherId,
-        subject_id: input.subjectId,
-        section_id: input.sectionId,
+        subjectId: input.subjectId,
+        sectionId: input.sectionId,
         title: input.title,
         description: blank(input.description),
-        scheduled_at: blank(input.scheduledAt),
-        duration_minutes: input.durationMinutes ?? null,
-        status: "DRAFT",
+        scheduledAt: blank(input.scheduledAt),
+        durationMinutes: input.durationMinutes ?? null,
       }),
     );
   },

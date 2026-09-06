@@ -218,7 +218,12 @@ export function TestForm({
       </fieldset>
 
       <div className="flex flex-col-reverse gap-2 border-t border-border pt-5 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" size="lg" render={<Link href={cancelHref} />}>
+        <Button
+          nativeButton={false}
+          variant="outline"
+          size="lg"
+          render={<Link href={cancelHref} />}
+        >
           Cancel
         </Button>
         <Button type="submit" size="lg" disabled={disabled || submitting} className="gap-2">

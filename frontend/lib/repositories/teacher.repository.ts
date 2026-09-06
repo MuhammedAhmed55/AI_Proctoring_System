@@ -75,8 +75,33 @@ export const teacherRepository = {
     return supabase.from("tests").select(TEST_SELECT).eq("id", testId).maybeSingle();
   },
 
-  async createTest(supabase: SupabaseClient, values: Record<string, unknown>) {
-    return supabase.from("tests").insert(values).select(TEST_SELECT).single();
+  /**
+   * Creation goes through the RPC rather than a direct insert, in line with
+   * every other privileged write in this codebase. teacher_id is not passed:
+   * the function takes it from auth.uid(), so a client cannot author a test in
+   * someone else's name.
+   */
+  async createTest(
+    supabase: SupabaseClient,
+    args: {
+      subjectId: string;
+      sectionId: string;
+      title: string;
+      description: string | null;
+      scheduledAt: string | null;
+      durationMinutes: number | null;
+    },
+  ) {
+    return supabase
+      .rpc("teacher_create_test", {
+        p_subject_id: args.subjectId,
+        p_section_id: args.sectionId,
+        p_title: args.title,
+        p_description: args.description,
+        p_scheduled_at: args.scheduledAt,
+        p_duration_minutes: args.durationMinutes,
+      })
+      .single();
   },
 
   async updateTest(supabase: SupabaseClient, testId: string, values: Record<string, unknown>) {

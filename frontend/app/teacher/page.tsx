@@ -52,7 +52,12 @@ export default async function TeacherDashboardPage() {
         title={`Welcome back, ${profile.full_name?.split(" ")[0] ?? "Teacher"}`}
         description="Your teaching load, upcoming assessments, and how students are performing."
         actions={
-          <Button size="lg" render={<Link href="/teacher/tests/create" />} className="gap-1.5">
+          <Button
+            nativeButton={false}
+            size="lg"
+            render={<Link href="/teacher/tests/create" />}
+            className="gap-1.5"
+          >
             <Plus className="size-4" aria-hidden />
             New test
           </Button>
@@ -125,6 +130,7 @@ export default async function TeacherDashboardPage() {
               action={
                 assignments.length > 0 ? (
                   <Button
+                    nativeButton={false}
                     size="lg"
                     render={<Link href="/teacher/tests/create" />}
                     className="gap-1.5"

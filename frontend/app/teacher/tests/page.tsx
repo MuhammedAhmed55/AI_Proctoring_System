@@ -33,7 +33,12 @@ export default async function TeacherTestsPage() {
         description="Assessments you have authored. Drafts stay private until you publish them."
         actions={
           canCreate ? (
-            <Button size="lg" render={<Link href="/teacher/tests/create" />} className="gap-1.5">
+            <Button
+              nativeButton={false}
+              size="lg"
+              render={<Link href="/teacher/tests/create" />}
+              className="gap-1.5"
+            >
               <Plus className="size-4" aria-hidden />
               New test
             </Button>

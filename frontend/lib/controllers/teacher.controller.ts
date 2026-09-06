@@ -58,9 +58,10 @@ async function guard() {
 export const teacherController = {
   async createTest(request: Request) {
     try {
-      const { supabase, teacherId } = await guard();
+      const { supabase } = await guard();
       const input = createTestSchema.parse(await request.json());
-      const test = await teacherService.createTest(supabase, teacherId, input);
+      // No teacher id is passed: teacher_create_test() reads auth.uid() itself.
+      const test = await teacherService.createTest(supabase, input);
       return NextResponse.json({ data: test }, { status: 201 });
     } catch (error) {
       return errorResponse(error);
