@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { PageHeader } from "@/components/admin/page-header";
 import { UsersTable } from "@/components/admin/users-table";
 import { createClient } from "@/lib/supabase/server";
 import { adminService } from "@/lib/services/admin.service";
@@ -40,13 +41,11 @@ export default async function AdminUsersPage({
   const result = await adminService.listUsers(supabase, filters);
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-tight">Users</h1>
-        <p className="text-muted-foreground">
-          Review applications, approve or reject accounts, and manage roles.
-        </p>
-      </header>
+    <>
+      <PageHeader
+        title="Users"
+        description="Review applications, approve or reject accounts, and manage roles."
+      />
 
       <UsersTable
         rows={result.rows}
@@ -57,6 +56,6 @@ export default async function AdminUsersPage({
         status={filters.status ?? ""}
         role={filters.role ?? ""}
       />
-    </div>
+    </>
   );
 }

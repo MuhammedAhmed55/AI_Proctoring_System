@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { Building2, CalendarRange, GraduationCap, Layers, Network } from "lucide-react";
 
 import { ResourceManager } from "@/components/admin/resource-manager";
+import { SegmentedTabPanel, SegmentedTabs } from "@/components/admin/segmented-tabs";
 import type {
   AcademicSession,
   Department,
@@ -10,7 +12,6 @@ import type {
   Section,
   Semester,
 } from "@/lib/types/admin";
-import { cn } from "@/lib/utils";
 
 interface Props {
   departments: Department[];
@@ -20,17 +21,16 @@ interface Props {
   sections: Section[];
 }
 
-const TABS = [
-  { id: "departments", label: "Departments" },
-  { id: "programs", label: "Programs" },
-  { id: "sessions", label: "Sessions" },
-  { id: "semesters", label: "Semesters" },
-  { id: "sections", label: "Sections" },
-] as const;
-
-type TabId = (typeof TABS)[number]["id"];
-
 export function AcademicTabs({ departments, programs, sessions, semesters, sections }: Props) {
+  const TABS = [
+    { id: "departments", label: "Departments", count: departments.length },
+    { id: "programs", label: "Programs", count: programs.length },
+    { id: "sessions", label: "Sessions", count: sessions.length },
+    { id: "semesters", label: "Semesters", count: semesters.length },
+    { id: "sections", label: "Sections", count: sections.length },
+  ] as const;
+
+  type TabId = (typeof TABS)[number]["id"];
   const [tab, setTab] = useState<TabId>("departments");
 
   const deptOptions = departments.map((d) => ({ value: d.id, label: `${d.name} (${d.code})` }));
@@ -45,195 +45,240 @@ export function AcademicTabs({ departments, programs, sessions, semesters, secti
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="-mx-1 overflow-x-auto px-1">
-        <div className="flex min-w-max gap-1 rounded-full border border-border p-1">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              aria-current={tab === t.id ? "true" : undefined}
-              className={cn(
-                "rounded-full px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors",
-                tab === t.id
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <SegmentedTabs
+        tabs={TABS}
+        value={tab}
+        onChange={setTab}
+        aria-label="Academic structure sections"
+      />
 
       {tab === "departments" && (
-        <ResourceManager
-          slug="departments"
-          singular="Department"
-          rows={departments}
-          columns={[
-            { key: "name", header: "Name", cell: (r) => <span className="font-medium">{r.name}</span> },
-            { key: "code", header: "Code", cell: (r) => <Mono>{r.code}</Mono> },
-          ]}
-          fields={[
-            { name: "name", label: "Name", required: true, placeholder: "Computer Science" },
-            { name: "code", label: "Code", required: true, placeholder: "CS" },
-          ]}
-          emptyDescription="Departments are the top of the academic hierarchy. Add one to begin."
-        />
+        <SegmentedTabPanel id="departments">
+          <ResourceManager
+            slug="departments"
+            singular="Department"
+            rows={departments}
+            describeRow={(r) => `${r.name} (${r.code})`}
+            emptyIcon={Building2}
+            columns={[
+              {
+                key: "name",
+                header: "Name",
+                cell: (r) => <span className="font-medium">{r.name}</span>,
+              },
+              { key: "code", header: "Code", cell: (r) => <Mono>{r.code}</Mono> },
+            ]}
+            fields={[
+              { name: "name", label: "Name", required: true, placeholder: "Computer Science" },
+              { name: "code", label: "Code", required: true, placeholder: "CS" },
+            ]}
+            emptyTitle="No departments yet"
+            emptyDescription="Departments are the top of the academic hierarchy. Add one to begin."
+          />
+        </SegmentedTabPanel>
       )}
 
       {tab === "programs" && (
-        <ResourceManager
-          slug="programs"
-          singular="Program"
-          rows={programs}
-          columns={[
-            { key: "name", header: "Name", cell: (r) => <span className="font-medium">{r.name}</span> },
-            { key: "code", header: "Code", cell: (r) => <Mono>{r.code}</Mono> },
-            {
-              key: "department",
-              header: "Department",
-              cell: (r) => <Muted>{deptName(r.department_id)}</Muted>,
-            },
-          ]}
-          fields={[
-            { name: "name", label: "Name", required: true, placeholder: "BS Computer Science" },
-            { name: "code", label: "Code", required: true, placeholder: "BSCS" },
-            {
-              name: "department_id",
-              label: "Department",
-              type: "select",
-              required: true,
-              options: deptOptions,
-            },
-          ]}
-          emptyDescription="Programs belong to a department. Create a department first if the list is empty."
-        />
+        <SegmentedTabPanel id="programs">
+          <ResourceManager
+            slug="programs"
+            singular="Program"
+            rows={programs}
+            describeRow={(r) => `${r.name} (${r.code})`}
+            emptyIcon={GraduationCap}
+            columns={[
+              {
+                key: "name",
+                header: "Name",
+                cell: (r) => <span className="font-medium">{r.name}</span>,
+              },
+              { key: "code", header: "Code", cell: (r) => <Mono>{r.code}</Mono> },
+              {
+                key: "department",
+                header: "Department",
+                hideOnMobile: true,
+                cell: (r) => <Muted>{deptName(r.department_id)}</Muted>,
+              },
+            ]}
+            fields={[
+              { name: "name", label: "Name", required: true, placeholder: "BS Computer Science" },
+              { name: "code", label: "Code", required: true, placeholder: "BSCS" },
+              {
+                name: "department_id",
+                label: "Department",
+                type: "select",
+                required: true,
+                options: deptOptions,
+                emptyHint: "Create a department first.",
+              },
+            ]}
+            emptyTitle="No programs yet"
+            emptyDescription="Programs belong to a department. Create a department first if the list is empty."
+          />
+        </SegmentedTabPanel>
       )}
 
       {tab === "sessions" && (
-        <ResourceManager
-          slug="academic-sessions"
-          singular="Session"
-          rows={sessions}
-          columns={[
-            { key: "name", header: "Name", cell: (r) => <span className="font-medium">{r.name}</span> },
-            {
-              key: "range",
-              header: "Dates",
-              cell: (r) => (
-                <Muted>
-                  {r.starts_on || r.ends_on
-                    ? `${r.starts_on ?? "—"} → ${r.ends_on ?? "—"}`
-                    : "Not set"}
-                </Muted>
-              ),
-            },
-            {
-              key: "current",
-              header: "Current",
-              skeleton: "pill",
-              cell: (r) =>
-                r.is_current ? (
-                  <span className="inline-flex items-center rounded-full bg-emerald-500/12 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                    Current
-                  </span>
-                ) : (
-                  <Muted>—</Muted>
+        <SegmentedTabPanel id="sessions">
+          <ResourceManager
+            slug="academic-sessions"
+            singular="Session"
+            rows={sessions}
+            describeRow={(r) => r.name}
+            emptyIcon={CalendarRange}
+            columns={[
+              {
+                key: "name",
+                header: "Name",
+                cell: (r) => <span className="font-medium">{r.name}</span>,
+              },
+              {
+                key: "range",
+                header: "Dates",
+                hideOnMobile: true,
+                cell: (r) => (
+                  <Muted>
+                    {r.starts_on || r.ends_on
+                      ? `${r.starts_on ?? "—"} → ${r.ends_on ?? "—"}`
+                      : "Not set"}
+                  </Muted>
                 ),
-            },
-          ]}
-          fields={[
-            { name: "name", label: "Name", required: true, placeholder: "2025–2026" },
-            { name: "starts_on", label: "Starts on", type: "date" },
-            { name: "ends_on", label: "Ends on", type: "date" },
-            {
-              name: "is_current",
-              label: "Current session",
-              type: "checkbox",
-              placeholder: "Mark as the active session",
-            },
-          ]}
-          emptyDescription="An academic session is a year or term, e.g. 2025–2026."
-        />
+              },
+              {
+                key: "current",
+                header: "Current",
+                skeleton: "pill",
+                cell: (r) =>
+                  r.is_current ? (
+                    <span className="inline-flex items-center rounded-full bg-emerald-500/12 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                      Current
+                    </span>
+                  ) : (
+                    <Muted>—</Muted>
+                  ),
+              },
+            ]}
+            fields={[
+              { name: "name", label: "Name", required: true, placeholder: "2025–2026" },
+              { name: "starts_on", label: "Starts on", type: "date" },
+              { name: "ends_on", label: "Ends on", type: "date" },
+              {
+                name: "is_current",
+                label: "Current session",
+                type: "checkbox",
+                placeholder: "Mark as the active session",
+              },
+            ]}
+            emptyTitle="No academic sessions yet"
+            emptyDescription="An academic session is a year or term, e.g. 2025–2026."
+          />
+        </SegmentedTabPanel>
       )}
 
       {tab === "semesters" && (
-        <ResourceManager
-          slug="semesters"
-          singular="Semester"
-          rows={semesters}
-          columns={[
-            {
-              key: "label",
-              header: "Semester",
-              cell: (r) => (
-                <span className="font-medium">{semesterLabel(r, programs, sessions)}</span>
-              ),
-            },
-            { key: "number", header: "Number", cell: (r) => <Muted>{r.number}</Muted> },
-          ]}
-          fields={[
-            {
-              name: "program_id",
-              label: "Program",
-              type: "select",
-              required: true,
-              options: programOptions,
-            },
-            {
-              name: "academic_session_id",
-              label: "Academic session",
-              type: "select",
-              required: true,
-              options: sessionOptions,
-            },
-            { name: "number", label: "Semester number", type: "number", required: true, placeholder: "1" },
-          ]}
-          emptyDescription="A semester pairs a program with an academic session, numbered 1–12."
-        />
+        <SegmentedTabPanel id="semesters">
+          <ResourceManager
+            slug="semesters"
+            singular="Semester"
+            rows={semesters}
+            describeRow={(r) => semesterLabel(r, programs, sessions)}
+            emptyIcon={Network}
+            columns={[
+              {
+                key: "label",
+                header: "Semester",
+                cell: (r) => (
+                  <span className="font-medium">{semesterLabel(r, programs, sessions)}</span>
+                ),
+              },
+              {
+                key: "number",
+                header: "Number",
+                hideOnMobile: true,
+                cell: (r) => <Muted>{r.number}</Muted>,
+              },
+            ]}
+            fields={[
+              {
+                name: "program_id",
+                label: "Program",
+                type: "select",
+                required: true,
+                options: programOptions,
+                emptyHint: "Create a program first.",
+              },
+              {
+                name: "academic_session_id",
+                label: "Academic session",
+                type: "select",
+                required: true,
+                options: sessionOptions,
+                emptyHint: "Create an academic session first.",
+              },
+              {
+                name: "number",
+                label: "Semester number",
+                type: "number",
+                required: true,
+                placeholder: "1",
+              },
+            ]}
+            emptyTitle="No semesters yet"
+            emptyDescription="A semester pairs a program with an academic session, numbered 1–12."
+          />
+        </SegmentedTabPanel>
       )}
 
       {tab === "sections" && (
-        <ResourceManager
-          slug="sections"
-          singular="Section"
-          rows={sections}
-          columns={[
-            { key: "name", header: "Name", cell: (r) => <span className="font-medium">{r.name}</span> },
-            {
-              key: "semester",
-              header: "Semester",
-              cell: (r) => (
-                <Muted>
-                  {semesterLabel(
-                    semesters.find((s) => s.id === r.semester_id),
-                    programs,
-                    sessions,
-                  )}
-                </Muted>
-              ),
-            },
-            {
-              key: "capacity",
-              header: "Capacity",
-              cell: (r) => <Muted>{r.capacity ?? "—"}</Muted>,
-            },
-          ]}
-          fields={[
-            {
-              name: "semester_id",
-              label: "Semester",
-              type: "select",
-              required: true,
-              options: semesterOptions,
-            },
-            { name: "name", label: "Section name", required: true, placeholder: "A" },
-            { name: "capacity", label: "Capacity", type: "number", placeholder: "40" },
-          ]}
-          emptyDescription="Sections divide a semester into class groups students are enrolled into."
-        />
+        <SegmentedTabPanel id="sections">
+          <ResourceManager
+            slug="sections"
+            singular="Section"
+            rows={sections}
+            describeRow={(r) => r.name}
+            emptyIcon={Layers}
+            columns={[
+              {
+                key: "name",
+                header: "Name",
+                cell: (r) => <span className="font-medium">{r.name}</span>,
+              },
+              {
+                key: "semester",
+                header: "Semester",
+                hideOnMobile: true,
+                cell: (r) => (
+                  <Muted>
+                    {semesterLabel(
+                      semesters.find((s) => s.id === r.semester_id),
+                      programs,
+                      sessions,
+                    )}
+                  </Muted>
+                ),
+              },
+              {
+                key: "capacity",
+                header: "Capacity",
+                cell: (r) => <Muted>{r.capacity ?? "—"}</Muted>,
+              },
+            ]}
+            fields={[
+              {
+                name: "semester_id",
+                label: "Semester",
+                type: "select",
+                required: true,
+                options: semesterOptions,
+                emptyHint: "Create a semester first.",
+              },
+              { name: "name", label: "Section name", required: true, placeholder: "A" },
+              { name: "capacity", label: "Capacity", type: "number", placeholder: "40" },
+            ]}
+            emptyTitle="No sections yet"
+            emptyDescription="Sections divide a semester into class groups students are enrolled into."
+          />
+        </SegmentedTabPanel>
       )}
     </div>
   );

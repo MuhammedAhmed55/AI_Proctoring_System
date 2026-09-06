@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { MoreVertical } from "lucide-react";
+import { MoreHorizontal, Users as UsersIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -13,11 +13,22 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { DataTable, type Column } from "@/components/admin/data-table";
+import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { IdentityCell } from "@/components/admin/user-avatar";
 import { RoleCell, StatusPill } from "@/components/admin/status-pill";
 import { FormAlert } from "@/components/auth/form-parts";
 import type { Profile, Role } from "@/lib/types/auth";
+
+/** Base UI treats "" as "no selection", so the all-values option needs a token. */
+const ALL = "__all__";
 
 interface UsersTableProps {
   rows: Profile[];
@@ -29,6 +40,15 @@ interface UsersTableProps {
   role: string;
 }
 
+interface PendingAction {
+  row: Profile;
+  title: string;
+  description: string;
+  confirmLabel: string;
+  tone?: "destructive" | "default";
+  run: () => void;
+}
+
 export function UsersTable({ rows, total, page, pageSize, search, status, role }: UsersTableProps) {
   const router = useRouter();
   const params = useSearchParams();
@@ -36,6 +56,7 @@ export function UsersTable({ rows, total, page, pageSize, search, status, role }
   const [searchInput, setSearchInput] = useState(search);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
 
   // Debounce search so every keystroke isn't a navigation.
   useEffect(() => {
@@ -87,6 +108,7 @@ export function UsersTable({ rows, total, page, pageSize, search, status, role }
       key: "role",
       header: "Role",
       skeleton: "text",
+      hideOnMobile: true,
       cell: (row) =>
         row.role ? (
           <RoleCell role={row.role} />
@@ -106,13 +128,14 @@ export function UsersTable({ rows, total, page, pageSize, search, status, role }
     },
     {
       key: "created",
-      header: "Created At",
+      header: "Registered",
       skeleton: "text",
+      hideOnMobile: true,
       cell: (row) => (
-        <span className="text-sm text-muted-foreground">
+        <span className="text-sm whitespace-nowrap text-muted-foreground">
           {new Date(row.created_at).toLocaleDateString(undefined, {
             day: "2-digit",
-            month: "2-digit",
+            month: "short",
             year: "numeric",
           })}
         </span>
@@ -121,9 +144,16 @@ export function UsersTable({ rows, total, page, pageSize, search, status, role }
     {
       key: "actions",
       header: "Actions",
-      className: "w-16 text-right",
+      className: "w-14 text-right",
       skeleton: "actions",
-      cell: (row) => <RowActions row={row} busy={busyId === row.id} act={act} />,
+      cell: (row) => (
+        <RowActions
+          row={row}
+          busy={busyId === row.id}
+          act={act}
+          onConfirm={setPendingAction}
+        />
+      ),
     },
   ];
 
@@ -143,8 +173,9 @@ export function UsersTable({ rows, total, page, pageSize, search, status, role }
         onPageSizeChange={(s) => setParam({ pageSize: s, page: null })}
         search={searchInput}
         onSearchChange={setSearchInput}
-        searchPlaceholder="Search users..."
+        searchPlaceholder="Search by name or email..."
         onRefresh={() => startTransition(() => router.refresh())}
+        emptyIcon={UsersIcon}
         emptyTitle="No users found"
         emptyDescription="No accounts match these filters. Try clearing the search or status filter."
         filters={
@@ -174,6 +205,19 @@ export function UsersTable({ rows, total, page, pageSize, search, status, role }
           </>
         }
       />
+
+      <ConfirmDialog
+        open={pendingAction !== null}
+        onOpenChange={(next) => !next && setPendingAction(null)}
+        title={pendingAction?.title ?? ""}
+        description={pendingAction?.description ?? ""}
+        confirmLabel={pendingAction?.confirmLabel ?? "Confirm"}
+        tone={pendingAction?.tone ?? "destructive"}
+        onConfirm={() => {
+          pendingAction?.run();
+          setPendingAction(null);
+        }}
+      />
     </div>
   );
 }
@@ -189,20 +233,28 @@ function FilterSelect({
   label: string;
   options: [string, string][];
 }) {
+  const items = [
+    { value: ALL, label: `All ${label.toLowerCase()}` },
+    ...options.map(([v, l]) => ({ value: v, label: l })),
+  ];
+
   return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      aria-label={`Filter by ${label.toLowerCase()}`}
-      className="h-9 rounded-full border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+    <Select
+      items={items}
+      value={value === "" ? ALL : value}
+      onValueChange={(next) => onChange(next === ALL ? "" : ((next as string | null) ?? ""))}
     >
-      <option value="">All {label.toLowerCase()}</option>
-      {options.map(([v, l]) => (
-        <option key={v} value={v}>
-          {l}
-        </option>
-      ))}
-    </select>
+      <SelectTrigger aria-label={`Filter by ${label.toLowerCase()}`} className="h-9 min-w-36 data-[size=default]:h-9">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent align="start" alignItemWithTrigger={false}>
+        {items.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -210,16 +262,19 @@ function RowActions({
   row,
   busy,
   act,
+  onConfirm,
 }: {
   row: Profile;
   busy: boolean;
   act: (url: string, body: Record<string, unknown>, userId: string) => void;
+  onConfirm: (action: PendingAction) => void;
 }) {
   const isPending = row.status === "PENDING_APPROVAL";
   const isApproved = row.status === "APPROVED";
   const isInactive = row.status === "INACTIVE";
   const isRejected = row.status === "REJECTED";
 
+  const who = row.full_name || row.email;
   const setRole = (r: Role) => act("/api/admin/users/role", { userId: row.id, role: r }, row.id);
 
   return (
@@ -229,15 +284,16 @@ function RowActions({
           render={
             <Button
               variant="ghost"
-              size="icon"
+              size="icon-sm"
+              className="size-9 sm:size-7"
               disabled={busy}
-              aria-label={`Actions for ${row.full_name ?? row.email}`}
+              aria-label={`Actions for ${who}`}
             />
           }
         >
-          <MoreVertical className="size-4" />
+          <MoreHorizontal className="size-4" aria-hidden />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuItem render={<Link href={`/admin/users/${row.id}`} />}>
             View details
           </DropdownMenuItem>
@@ -270,7 +326,15 @@ function RowActions({
           {isPending && (
             <DropdownMenuItem
               variant="destructive"
-              onClick={() => act("/api/admin/users/reject", { userId: row.id }, row.id)}
+              onClick={() =>
+                onConfirm({
+                  row,
+                  title: "Reject this application?",
+                  description: `${who} will be marked as rejected and will not gain access. You can approve them later.`,
+                  confirmLabel: "Reject application",
+                  run: () => act("/api/admin/users/reject", { userId: row.id }, row.id),
+                })
+              }
             >
               Reject application
             </DropdownMenuItem>
@@ -290,16 +354,38 @@ function RowActions({
                 </DropdownMenuItem>
               )}
               {row.role !== "ADMIN" && (
-                <DropdownMenuItem onClick={() => setRole("ADMIN")}>
+                <DropdownMenuItem
+                  onClick={() =>
+                    onConfirm({
+                      row,
+                      title: "Grant administrator access?",
+                      description: `${who} will gain full administrative control, including user management and academic structure.`,
+                      confirmLabel: "Make administrator",
+                      tone: "default",
+                      run: () => setRole("ADMIN"),
+                    })
+                  }
+                >
                   Make administrator
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant={isApproved ? "destructive" : "default"}
-                onClick={() =>
-                  act("/api/admin/users/active", { userId: row.id, active: isInactive }, row.id)
-                }
+                onClick={() => {
+                  if (!isApproved) {
+                    act("/api/admin/users/active", { userId: row.id, active: true }, row.id);
+                    return;
+                  }
+                  onConfirm({
+                    row,
+                    title: "Deactivate this account?",
+                    description: `${who} will be signed out and blocked from signing in until reactivated.`,
+                    confirmLabel: "Deactivate account",
+                    run: () =>
+                      act("/api/admin/users/active", { userId: row.id, active: false }, row.id),
+                  });
+                }}
               >
                 {isApproved ? "Deactivate account" : "Activate account"}
               </DropdownMenuItem>

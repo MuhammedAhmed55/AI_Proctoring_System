@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { PageHeader } from "@/components/admin/page-header";
 import { SubjectsManager } from "@/components/admin/subjects-manager";
 import { createClient } from "@/lib/supabase/server";
 import { adminService } from "@/lib/services/admin.service";
@@ -15,18 +16,16 @@ export default async function SubjectsPage() {
   ]);
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-tight">Subjects</h1>
-        <p className="text-muted-foreground">
-          Courses offered by each department. Assign teachers to them from Assignments.
-        </p>
-      </header>
+    <>
+      <PageHeader
+        title="Subjects"
+        description="Courses offered by each department. Assign teachers to them from Assignments."
+      />
 
       <SubjectsManager
         subjects={subjects as Subject[]}
         departments={departments as Department[]}
       />
-    </div>
+    </>
   );
 }

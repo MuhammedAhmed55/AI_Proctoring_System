@@ -2,10 +2,19 @@
 
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Inbox, Plus, RefreshCw, Search } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { EmptyState } from "@/components/admin/empty-state";
 import { cn } from "@/lib/utils";
 
 export interface Column<T> {
@@ -13,6 +22,8 @@ export interface Column<T> {
   header: string;
   cell: (row: T) => ReactNode;
   className?: string;
+  /** Hide below the sm breakpoint, for columns that aren't essential on phones. */
+  hideOnMobile?: boolean;
   /** Shape the skeleton mirrors, so nothing reflows when data lands. */
   skeleton?: "identity" | "pill" | "text" | "actions";
 }
@@ -38,12 +49,13 @@ interface DataTableProps<T> {
   onAdd?: () => void;
 
   filters?: ReactNode;
+  emptyIcon?: LucideIcon;
   emptyTitle?: string;
   emptyDescription?: string;
 }
 
-const PAGE_SIZES = [10, 25, 50];
-const SKELETON_ROWS = 6;
+const PAGE_SIZES = ["10", "25", "50"];
+const SKELETON_ROWS = 5;
 
 export function DataTable<T>({
   columns,
@@ -62,6 +74,7 @@ export function DataTable<T>({
   addLabel,
   onAdd,
   filters,
+  emptyIcon = Inbox,
   emptyTitle = "Nothing here yet",
   emptyDescription = "Records you add will appear here.",
 }: DataTableProps<T>) {
@@ -70,66 +83,79 @@ export function DataTable<T>({
   const first = count === 0 ? 0 : (page - 1) * pageSize + 1;
   const last = Math.min(page * pageSize, count);
 
+  const hasToolbar = Boolean(onSearchChange || filters || onRefresh || onAdd || onPageSizeChange);
+
   return (
     <div className="flex flex-col gap-4">
-      {/* Toolbar — stays interactive during load, per the reference. */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-2">
-          {onSearchChange && (
-            <div className="relative w-full max-w-xs">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search ?? ""}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder={searchPlaceholder}
-                className="h-9 rounded-full pl-9"
-              />
-            </div>
-          )}
-          {filters}
-        </div>
+      {hasToolbar && (
+        // Toolbar stays interactive during load so a slow request can't trap
+        // the user with no way to refine or retry.
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-1 flex-wrap items-center gap-2">
+            {onSearchChange && (
+              <div className="relative w-full sm:max-w-xs">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden
+                />
+                <Input
+                  value={search ?? ""}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder={searchPlaceholder}
+                  aria-label={searchPlaceholder}
+                  className="h-9 pl-9"
+                />
+              </div>
+            )}
+            {filters}
+          </div>
 
-        <div className="flex items-center gap-2">
-          {onPageSizeChange && (
-            <select
-              value={pageSize}
-              onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              aria-label="Rows per page"
-              className="h-9 rounded-full border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              {PAGE_SIZES.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          )}
-          {onRefresh && (
-            <Button variant="outline" onClick={onRefresh} className="h-9 gap-2">
-              <RefreshCw className={cn("size-4", loading && "animate-spin")} />
-              Refresh
-            </Button>
-          )}
-          {onAdd && addLabel && (
-            <Button onClick={onAdd} className="h-9 gap-2">
-              <Plus className="size-4" />
-              {addLabel}
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {onPageSizeChange && (
+              <Select
+                value={String(pageSize)}
+                onValueChange={(next) => onPageSizeChange(Number(next))}
+              >
+                <SelectTrigger aria-label="Rows per page" className="h-9 data-[size=default]:h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="start" alignItemWithTrigger={false}>
+                  {PAGE_SIZES.map((size) => (
+                    <SelectItem key={size} value={size}>
+                      {size} rows
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {onRefresh && (
+              <Button variant="outline" size="lg" onClick={onRefresh} className="gap-2">
+                <RefreshCw className={cn("size-4", loading && "animate-spin")} aria-hidden />
+                <span className="sr-only sm:not-sr-only">Refresh</span>
+              </Button>
+            )}
+            {onAdd && addLabel && (
+              <Button size="lg" onClick={onAdd} className="gap-1.5">
+                <Plus className="size-4" aria-hidden />
+                {addLabel}
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[42rem] border-collapse text-sm">
+          <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b border-border">
+              <tr className="border-b border-border bg-muted/40">
                 {columns.map((col) => (
                   <th
                     key={col.key}
                     scope="col"
                     className={cn(
-                      "px-4 py-3.5 text-left font-medium text-muted-foreground",
+                      "px-4 py-2.5 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase",
+                      col.hideOnMobile && "hidden sm:table-cell",
                       col.className,
                     )}
                   >
@@ -144,7 +170,14 @@ export function DataTable<T>({
                 Array.from({ length: SKELETON_ROWS }).map((_, i) => (
                   <tr key={i} className="border-b border-border last:border-0">
                     {columns.map((col) => (
-                      <td key={col.key} className={cn("px-4 py-3", col.className)}>
+                      <td
+                        key={col.key}
+                        className={cn(
+                          "px-4 py-3",
+                          col.hideOnMobile && "hidden sm:table-cell",
+                          col.className,
+                        )}
+                      >
                         <SkeletonCell kind={col.skeleton} />
                       </td>
                     ))}
@@ -152,24 +185,20 @@ export function DataTable<T>({
                 ))
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length} className="px-4 py-16">
-                    <div className="flex flex-col items-center gap-3 text-center">
-                      <span className="flex size-11 items-center justify-center rounded-full bg-muted">
-                        <Inbox className="size-5 text-muted-foreground" strokeWidth={1.75} />
-                      </span>
-                      <div className="flex flex-col gap-1">
-                        <p className="font-medium">{emptyTitle}</p>
-                        <p className="max-w-sm text-sm text-muted-foreground text-pretty">
-                          {emptyDescription}
-                        </p>
-                      </div>
-                      {onAdd && addLabel && (
-                        <Button onClick={onAdd} className="mt-1 h-9 gap-2">
-                          <Plus className="size-4" />
-                          {addLabel}
-                        </Button>
-                      )}
-                    </div>
+                  <td colSpan={columns.length}>
+                    <EmptyState
+                      icon={emptyIcon}
+                      title={emptyTitle}
+                      description={emptyDescription}
+                      action={
+                        onAdd && addLabel ? (
+                          <Button size="lg" onClick={onAdd} className="gap-1.5">
+                            <Plus className="size-4" aria-hidden />
+                            {addLabel}
+                          </Button>
+                        ) : undefined
+                      }
+                    />
                   </td>
                 </tr>
               ) : (
@@ -179,7 +208,14 @@ export function DataTable<T>({
                     className="border-b border-border transition-colors last:border-0 hover:bg-muted/40"
                   >
                     {columns.map((col) => (
-                      <td key={col.key} className={cn("px-4 py-3", col.className)}>
+                      <td
+                        key={col.key}
+                        className={cn(
+                          "px-4 py-3",
+                          col.hideOnMobile && "hidden sm:table-cell",
+                          col.className,
+                        )}
+                      >
                         {col.cell(row)}
                       </td>
                     ))}
@@ -192,30 +228,38 @@ export function DataTable<T>({
 
         {onPageChange && !loading && rows.length > 0 && (
           <div className="flex flex-col gap-3 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground">
-              Showing {first} to {last} of {count} entries
+            <p className="text-xs text-muted-foreground">
+              Showing <span className="font-medium text-foreground">{first}</span>
+              {"–"}
+              <span className="font-medium text-foreground">{last}</span> of{" "}
+              <span className="font-medium text-foreground">{count}</span>
             </p>
-            <div className="flex items-center gap-1">
+            <nav aria-label="Pagination" className="flex items-center gap-1">
               <Button
                 variant="ghost"
+                size="sm"
                 onClick={() => onPageChange(page - 1)}
                 disabled={page <= 1}
-                className="h-8 gap-1 px-2.5 text-sm"
+                aria-label="Previous page"
+                className="gap-1"
               >
-                <ChevronLeft className="size-4" />
-                Previous
+                <ChevronLeft className="size-4" aria-hidden />
+                <span className="hidden sm:inline">Previous</span>
               </Button>
               {pageNumbers(page, pageCount).map((n, i) =>
                 n === null ? (
-                  <span key={`gap-${i}`} className="px-1.5 text-sm text-muted-foreground">
-                    …
+                  <span key={`gap-${i}`} aria-hidden className="px-1 text-sm text-muted-foreground">
+                    &hellip;
                   </span>
                 ) : (
                   <Button
                     key={n}
-                    variant={n === page ? "default" : "outline"}
+                    variant={n === page ? "default" : "ghost"}
+                    size="icon-sm"
                     onClick={() => onPageChange(n)}
-                    className="h-8 min-w-8 px-2.5 text-sm"
+                    aria-label={`Page ${n}`}
+                    aria-current={n === page ? "page" : undefined}
+                    className="tabular-nums"
                   >
                     {n}
                   </Button>
@@ -223,14 +267,16 @@ export function DataTable<T>({
               )}
               <Button
                 variant="ghost"
+                size="sm"
                 onClick={() => onPageChange(page + 1)}
                 disabled={page >= pageCount}
-                className="h-8 gap-1 px-2.5 text-sm"
+                aria-label="Next page"
+                className="gap-1"
               >
-                Next
-                <ChevronRight className="size-4" />
+                <span className="hidden sm:inline">Next</span>
+                <ChevronRight className="size-4" aria-hidden />
               </Button>
-            </div>
+            </nav>
           </div>
         )}
       </div>
@@ -251,11 +297,11 @@ function SkeletonCell({ kind }: { kind?: Column<unknown>["skeleton"] }) {
     );
   }
   if (kind === "pill") return <Skeleton className="h-6 w-20 rounded-full" />;
-  if (kind === "actions") return <Skeleton className="size-8 rounded-full" />;
+  if (kind === "actions") return <Skeleton className="ml-auto size-8 rounded-full" />;
   return <Skeleton className="h-3.5 w-24" />;
 }
 
-/** 1 … 4 5 6 … 12 — keeps the control narrow on large sets. */
+/** 1 ... 4 5 6 ... 12 — keeps the control narrow on large sets. */
 function pageNumbers(current: number, total: number): (number | null)[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
   const pages = new Set([1, total, current, current - 1, current + 1]);

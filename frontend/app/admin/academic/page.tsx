@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { AcademicTabs } from "@/components/admin/academic-tabs";
+import { PageHeader } from "@/components/admin/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { adminService } from "@/lib/services/admin.service";
 import type {
@@ -25,10 +26,11 @@ export default async function AcademicPage() {
   ]);
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-tight">Academic structure</h1>
-      </header>
+    <>
+      <PageHeader
+        title="Academic structure"
+        description="Departments, programs, sessions, semesters, and sections — the hierarchy every other record hangs from."
+      />
 
       <AcademicTabs
         departments={departments as Department[]}
@@ -37,6 +39,6 @@ export default async function AcademicPage() {
         semesters={semesters as Semester[]}
         sections={sections as Section[]}
       />
-    </div>
+    </>
   );
 }

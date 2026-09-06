@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
+import { Section } from "@/components/admin/section";
 import { UserAvatar } from "@/components/admin/user-avatar";
 import { RoleCell, StatusPill } from "@/components/admin/status-pill";
 import { createClient } from "@/lib/supabase/server";
@@ -13,10 +14,16 @@ export const metadata: Metadata = { title: "User details — ProctorAI Admin" };
 
 function Row({ label, value }: { label: string; value: string | null | undefined }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-border py-2.5 last:border-0">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
+    <div className="flex items-start justify-between gap-4 px-4 py-2.5">
+      <dt className="shrink-0 text-sm text-muted-foreground">{label}</dt>
       <dd className="max-w-[60%] text-right text-sm font-medium break-words">{value || "—"}</dd>
     </div>
+  );
+}
+
+function Details({ children }: { children: React.ReactNode }) {
+  return (
+    <dl className="divide-y divide-border rounded-lg border border-border bg-card">{children}</dl>
   );
 }
 
@@ -37,24 +44,24 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
   const { profile, student, teacher } = detail;
 
   return (
-    <div className="flex flex-col gap-6">
+    <>
       <Link
         href="/admin/users"
-        className="inline-flex w-fit items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        className="inline-flex w-fit items-center gap-2 rounded-md text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <ArrowLeft className="size-4" />
+        <ArrowLeft className="size-4" aria-hidden />
         Back to users
       </Link>
 
-      <header className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-6">
+      <header className="flex flex-wrap items-center gap-4 border-b border-border pb-6">
         <UserAvatar
           name={profile.full_name}
           email={profile.email}
           seed={profile.id}
-          className="size-14 text-base"
+          className="size-12 text-base"
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h1 className="truncate text-xl font-bold tracking-tight">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <h1 className="truncate text-xl font-semibold tracking-tight">
             {profile.full_name || "Unnamed user"}
           </h1>
           <p className="truncate text-sm text-muted-foreground">{profile.email}</p>
@@ -66,11 +73,8 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
       </header>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-card p-6">
-          <h2 className="mb-3 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-            Account
-          </h2>
-          <dl>
+        <Section title="Account" description="Registration and access state">
+          <Details>
             <Row label="Email" value={profile.email} />
             <Row label="Phone" value={profile.phone} />
             <Row label="Approved role" value={profile.role ?? "Not yet approved"} />
@@ -81,42 +85,36 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
               value={profile.onboarding_completed ? "Completed" : "Not completed"}
             />
             <Row label="Registered" value={new Date(profile.created_at).toLocaleString()} />
-          </dl>
-        </section>
+          </Details>
+        </Section>
 
         {student && (
-          <section className="rounded-xl border border-border bg-card p-6">
-            <h2 className="mb-3 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-              Student details
-            </h2>
-            <dl>
+          <Section title="Student details" description="Submitted during onboarding">
+            <Details>
               <Row label="Student ID" value={student.student_id} />
               <Row label="Department" value={student.department} />
               <Row label="Program" value={student.program} />
               <Row label="Academic session" value={student.academic_session} />
               <Row label="Semester" value={student.semester} />
               <Row label="Section" value={student.section} />
-            </dl>
-            <p className="mt-3 text-xs text-muted-foreground text-pretty">
+            </Details>
+            <p className="text-xs text-muted-foreground text-pretty">
               These are the values the student typed during onboarding. Link them to real academic
               records from Assignments.
             </p>
-          </section>
+          </Section>
         )}
 
         {teacher && (
-          <section className="rounded-xl border border-border bg-card p-6">
-            <h2 className="mb-3 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-              Teacher details
-            </h2>
-            <dl>
+          <Section title="Teacher details" description="Submitted during onboarding">
+            <Details>
               <Row label="Employee ID" value={teacher.employee_id} />
               <Row label="Department" value={teacher.department} />
               <Row label="Qualification" value={teacher.qualification} />
-            </dl>
-          </section>
+            </Details>
+          </Section>
         )}
       </div>
-    </div>
+    </>
   );
 }

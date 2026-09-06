@@ -2,7 +2,8 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, MoreVertical } from "lucide-react";
+import { Inbox, Loader2, MoreHorizontal } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -13,8 +14,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,6 +22,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { DataTable, type Column } from "@/components/admin/data-table";
+import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import { CheckboxField, SelectField, TextField } from "@/components/admin/field";
 import { FormAlert } from "@/components/auth/form-parts";
 
 export interface FieldDef {
@@ -32,6 +33,8 @@ export interface FieldDef {
   options?: { value: string; label: string }[];
   required?: boolean;
   placeholder?: string;
+  /** Shown under the control when `options` is empty. */
+  emptyHint?: string;
   /** Hide from the form (e.g. a parent id fixed by context). */
   hidden?: boolean;
 }
@@ -47,11 +50,17 @@ interface ResourceManagerProps<T extends ResourceRow> {
   rows: T[];
   columns: Column<T>[];
   fields: FieldDef[];
+  emptyIcon?: LucideIcon;
   emptyTitle?: string;
   emptyDescription?: string;
   /** Set false for join tables, where editing a row makes no sense. */
   editable?: boolean;
+  /** Describes a row in the delete confirmation, e.g. name or code. */
+  describeRow?: (row: T) => string;
 }
+
+/** Lower-cases a singular for mid-sentence use, but leaves acronyms alone. */
+const lower = (value: string) => (value === value.toUpperCase() ? value : value.toLowerCase());
 
 export function ResourceManager<T extends ResourceRow>({
   slug,
@@ -59,9 +68,11 @@ export function ResourceManager<T extends ResourceRow>({
   rows,
   columns,
   fields,
+  emptyIcon = Inbox,
   emptyTitle,
   emptyDescription,
   editable = true,
+  describeRow,
 }: ResourceManagerProps<T>) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -71,6 +82,9 @@ export function ResourceManager<T extends ResourceRow>({
   const [error, setError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<T | null>(null);
+
+  const noun = lower(singular);
 
   function openCreate() {
     setEditing(null);
@@ -159,25 +173,32 @@ export function ResourceManager<T extends ResourceRow>({
     {
       key: "actions",
       header: "Actions",
-      className: "w-16 text-right",
+      className: "w-14 text-right",
       skeleton: "actions",
       cell: (row) => (
         <div className="flex justify-end">
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button variant="ghost" size="icon" aria-label={`Actions for ${singular}`} />}
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-9 sm:size-7"
+                  aria-label={`Actions for this ${noun}`}
+                />
+              }
             >
-              <MoreVertical className="size-4" />
+              <MoreHorizontal className="size-4" aria-hidden />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="w-40">
               {editable && (
                 <>
-                  <DropdownMenuItem onClick={() => openEdit(row)}>Edit</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => openEdit(row)}>Edit {noun}</DropdownMenuItem>
                   <DropdownMenuSeparator />
                 </>
               )}
-              <DropdownMenuItem variant="destructive" onClick={() => handleDelete(row)}>
-                Delete
+              <DropdownMenuItem variant="destructive" onClick={() => setPendingDelete(row)}>
+                Delete {noun}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -198,97 +219,116 @@ export function ResourceManager<T extends ResourceRow>({
         rowKey={(row) => row.id}
         loading={isPending}
         onRefresh={() => startTransition(() => router.refresh())}
-        addLabel={`Add ${singular}`}
+        addLabel={`Add ${noun}`}
         onAdd={openCreate}
-        emptyTitle={emptyTitle ?? `No ${singular.toLowerCase()}s yet`}
-        emptyDescription={
-          emptyDescription ?? `Create your first ${singular.toLowerCase()} to get started.`
-        }
+        emptyIcon={emptyIcon}
+        emptyTitle={emptyTitle ?? `No ${noun}s yet`}
+        emptyDescription={emptyDescription ?? `Create your first ${noun} to get started.`}
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              {editing ? `Edit ${singular.toLowerCase()}` : `Add ${singular.toLowerCase()}`}
+              {editing ? `Edit ${noun}` : `Add ${noun}`}
             </DialogTitle>
             <DialogDescription>
               {editing
-                ? `Update this ${singular.toLowerCase()}.`
-                : `Create a new ${singular.toLowerCase()}.`}
+                ? `Update the details of this ${noun}.`
+                : `Fill in the details to create a new ${noun}.`}
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4 px-4">
+          {/* No horizontal padding here — DialogContent already provides it.
+              Adding more inset every control relative to the title. */}
+          <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
             {error && <FormAlert message={error} />}
 
-            {visibleFields.map((field) => (
-              <div key={field.name} className="flex flex-col gap-2">
-                <Label htmlFor={field.name}>
-                  {field.label}
-                  {!field.required && (
-                    <span className="font-normal text-muted-foreground">Optional</span>
-                  )}
-                </Label>
+            {visibleFields.map((field) => {
+              const value = values[field.name] ?? "";
+              const set = (next: string) =>
+                setValues((prev) => ({ ...prev, [field.name]: next }));
 
-                {field.type === "select" ? (
-                  <select
-                    id={field.name}
-                    value={values[field.name] ?? ""}
-                    onChange={(e) => setValues((p) => ({ ...p, [field.name]: e.target.value }))}
-                    className="h-10 rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                  >
-                    <option value="">Select…</option>
-                    {field.options?.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-                ) : field.type === "checkbox" ? (
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      id={field.name}
-                      type="checkbox"
-                      checked={values[field.name] === "true"}
-                      onChange={(e) =>
-                        setValues((p) => ({ ...p, [field.name]: String(e.target.checked) }))
-                      }
-                      className="size-4 rounded border-input"
-                    />
-                    {field.placeholder ?? "Enabled"}
-                  </label>
-                ) : (
-                  <Input
-                    id={field.name}
-                    type={field.type === "number" ? "number" : field.type === "date" ? "date" : "text"}
-                    value={values[field.name] ?? ""}
-                    placeholder={field.placeholder}
-                    onChange={(e) => setValues((p) => ({ ...p, [field.name]: e.target.value }))}
-                    className="h-10 rounded-lg px-3"
+              if (field.type === "select") {
+                return (
+                  <SelectField
+                    key={field.name}
+                    label={field.label}
+                    value={value}
+                    onChange={set}
+                    options={field.options ?? []}
+                    required={field.required}
+                    emptyHint={field.emptyHint ?? "Nothing to choose from yet."}
                   />
-                )}
-              </div>
-            ))}
+                );
+              }
 
-            <DialogFooter className="px-0">
+              if (field.type === "checkbox") {
+                return (
+                  <CheckboxField
+                    key={field.name}
+                    label={field.label}
+                    description={field.placeholder}
+                    checked={value === "true"}
+                    onChange={(checked) => set(String(checked))}
+                  />
+                );
+              }
+
+              return (
+                <TextField
+                  key={field.name}
+                  label={field.label}
+                  value={value}
+                  onChange={set}
+                  type={field.type === "number" ? "number" : field.type === "date" ? "date" : "text"}
+                  placeholder={field.placeholder}
+                  required={field.required}
+                />
+              );
+            })}
+
+            <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
+                size="lg"
                 onClick={() => setOpen(false)}
                 disabled={submitting}
-                className="h-10"
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={submitting} className="h-10 gap-2">
-                {submitting && <Loader2 className="size-4 animate-spin" />}
-                {editing ? "Save changes" : `Create ${singular.toLowerCase()}`}
+              <Button type="submit" size="lg" disabled={submitting} className="gap-2">
+                {submitting && <Loader2 className="size-4 animate-spin" aria-hidden />}
+                {editing ? "Save changes" : `Create ${noun}`}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(next) => !next && setPendingDelete(null)}
+        title={`Delete this ${noun}?`}
+        description={
+          <>
+            {describeRow && pendingDelete ? (
+              <>
+                <span className="font-medium text-foreground">{describeRow(pendingDelete)}</span>{" "}
+                will be permanently removed.
+              </>
+            ) : (
+              `This ${noun} will be permanently removed.`
+            )}{" "}
+            This cannot be undone.
+          </>
+        }
+        confirmLabel={`Delete ${noun}`}
+        onConfirm={async () => {
+          if (pendingDelete) await handleDelete(pendingDelete);
+        }}
+      />
     </div>
   );
 }

@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ScrollText } from "lucide-react";
+import { ChevronLeft, ChevronRight, ScrollText } from "lucide-react";
 
 import { formatWhen } from "@/components/admin/activity-list";
+import { EmptyState } from "@/components/admin/empty-state";
+import { PageHeader } from "@/components/admin/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { adminService } from "@/lib/services/admin.service";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Audit logs — ProctorAI Admin" };
 
@@ -40,105 +43,144 @@ export default async function AuditLogsPage({
   );
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const first = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const last = Math.min(page * PAGE_SIZE, total);
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-tight">Audit logs</h1>
-        <p className="text-muted-foreground text-pretty">
-          Every administrative change, recorded automatically. This log is append-only — it cannot
-          be edited or deleted from the application.
-        </p>
-      </header>
+    <>
+      <PageHeader
+        title="Audit logs"
+        description="Every administrative change, recorded automatically. This log is append-only — it cannot be edited or deleted from the application."
+      />
 
-      {rows.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card/40 px-6 py-16 text-center">
-          <span className="flex size-11 items-center justify-center rounded-full bg-muted">
-            <ScrollText className="size-5 text-muted-foreground" strokeWidth={1.75} />
-          </span>
-          <div className="flex flex-col gap-1">
-            <p className="font-medium">No activity recorded yet</p>
-            <p className="max-w-sm text-sm text-muted-foreground text-pretty">
-              Approvals, role changes, and academic edits will be listed here as they happen.
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[46rem] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-border">
-                  <th scope="col" className="px-4 py-3.5 text-left font-medium text-muted-foreground">
-                    Who
-                  </th>
-                  <th scope="col" className="px-4 py-3.5 text-left font-medium text-muted-foreground">
-                    Action
-                  </th>
-                  <th scope="col" className="px-4 py-3.5 text-left font-medium text-muted-foreground">
-                    What
-                  </th>
-                  <th scope="col" className="px-4 py-3.5 text-left font-medium text-muted-foreground">
-                    Entity
-                  </th>
-                  <th scope="col" className="px-4 py-3.5 text-left font-medium text-muted-foreground">
-                    When
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.id} className="border-b border-border last:border-0">
-                    <td className="px-4 py-3">{row.actor_email ?? "System"}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${
-                          ACTION_STYLES[row.action] ?? "bg-muted text-muted-foreground"
-                        }`}
-                      >
-                        {row.action.replace(/_/g, " ").toLowerCase()}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{row.summary ?? "—"}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{row.entity_type}</td>
-                    <td
-                      className="px-4 py-3 text-muted-foreground"
-                      title={new Date(row.created_at).toLocaleString()}
-                    >
-                      {formatWhen(row.created_at)}
-                    </td>
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        {rows.length === 0 ? (
+          <EmptyState
+            icon={ScrollText}
+            title="No activity recorded yet"
+            description="Approvals, role changes, and academic edits will be listed here as they happen."
+          />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-muted/40">
+                    <Th>Who</Th>
+                    <Th>Action</Th>
+                    <Th className="hidden md:table-cell">What</Th>
+                    <Th className="hidden sm:table-cell">Entity</Th>
+                    <Th className="text-right">When</Th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex items-center justify-between gap-4 border-t border-border px-4 py-3">
-            <p className="text-sm text-muted-foreground">
-              Showing {(page - 1) * PAGE_SIZE + 1} to {Math.min(page * PAGE_SIZE, total)} of {total}{" "}
-              entries
-            </p>
-            <div className="flex items-center gap-2">
-              {page > 1 && (
-                <Link
-                  href={`/admin/audit-logs?page=${page - 1}`}
-                  className="rounded-full border border-border px-3 py-1.5 text-sm transition-colors hover:bg-muted"
-                >
-                  Previous
-                </Link>
-              )}
-              {page < pageCount && (
-                <Link
-                  href={`/admin/audit-logs?page=${page + 1}`}
-                  className="rounded-full border border-border px-3 py-1.5 text-sm transition-colors hover:bg-muted"
-                >
-                  Next
-                </Link>
-              )}
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.id} className="border-b border-border last:border-0">
+                      <td className="max-w-[14rem] truncate px-4 py-3 font-medium">
+                        {row.actor_email ?? "System"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={cn(
+                            "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap",
+                            ACTION_STYLES[row.action] ?? "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          {row.action.replace(/_/g, " ").toLowerCase()}
+                        </span>
+                      </td>
+                      <td className="hidden max-w-sm truncate px-4 py-3 text-muted-foreground md:table-cell">
+                        {row.summary ?? "—"}
+                      </td>
+                      <td className="hidden px-4 py-3 text-muted-foreground sm:table-cell">
+                        {row.entity_type}
+                      </td>
+                      <td
+                        className="px-4 py-3 text-right whitespace-nowrap text-muted-foreground"
+                        title={new Date(row.created_at).toLocaleString()}
+                      >
+                        {formatWhen(row.created_at)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </div>
-        </div>
+
+            <div className="flex flex-col gap-3 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-muted-foreground">
+                Showing <span className="font-medium text-foreground">{first}</span>
+                {"–"}
+                <span className="font-medium text-foreground">{last}</span> of{" "}
+                <span className="font-medium text-foreground">{total}</span> entries
+              </p>
+              <nav aria-label="Pagination" className="flex items-center gap-2">
+                <PageLink page={page - 1} disabled={page <= 1} label="Previous">
+                  <ChevronLeft className="size-4" aria-hidden />
+                  Previous
+                </PageLink>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  Page {page} of {pageCount}
+                </span>
+                <PageLink page={page + 1} disabled={page >= pageCount} label="Next">
+                  Next
+                  <ChevronRight className="size-4" aria-hidden />
+                </PageLink>
+              </nav>
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Th({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <th
+      scope="col"
+      className={cn(
+        "px-4 py-2.5 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase",
+        className,
       )}
-    </div>
+    >
+      {children}
+    </th>
+  );
+}
+
+function PageLink({
+  page,
+  disabled,
+  label,
+  children,
+}: {
+  page: number;
+  disabled: boolean;
+  label: string;
+  children: React.ReactNode;
+}) {
+  const className =
+    "inline-flex h-8 items-center gap-1 rounded-full border border-border px-3 text-sm transition-colors";
+
+  if (disabled) {
+    return (
+      <span aria-disabled className={cn(className, "cursor-not-allowed opacity-50")}>
+        {children}
+      </span>
+    );
+  }
+
+  return (
+    <Link
+      href={`/admin/audit-logs?page=${page}`}
+      aria-label={`${label} page`}
+      className={cn(
+        className,
+        "outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
+      )}
+    >
+      {children}
+    </Link>
   );
 }

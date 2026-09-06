@@ -129,6 +129,15 @@ export const adminService = {
     return data ?? [];
   },
 
+  async countResource(supabase: SupabaseClient, table: string) {
+    const { count, error } = await academicRepository.count(supabase, table);
+    if (error) {
+      console.error("[adminService.countResource]", error.message);
+      throw new AuthServiceError(toFriendlyError(error.message), 400);
+    }
+    return count ?? 0;
+  },
+
   createResource(supabase: SupabaseClient, table: string, values: Record<string, unknown>) {
     return academicRepository.create(supabase, table, values).then(unwrap);
   },

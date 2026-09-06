@@ -11,6 +11,11 @@ export const academicRepository = {
     return supabase.from(table).select("*").order(orderBy, { ascending: true });
   },
 
+  /** Head-only count — used by the dashboard, which needs totals, not rows. */
+  async count(supabase: SupabaseClient, table: string) {
+    return supabase.from(table).select("id", { count: "exact", head: true });
+  },
+
   async create(supabase: SupabaseClient, table: string, values: Record<string, unknown>) {
     return supabase.from(table).insert(values).select("*").single();
   },

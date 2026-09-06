@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { AssignmentsTabs } from "@/components/admin/assignments-tabs";
+import { PageHeader } from "@/components/admin/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { adminService } from "@/lib/services/admin.service";
 import type {
@@ -48,14 +49,11 @@ export default async function AssignmentsPage() {
   const students = (approvedUsers.rows as Profile[]).filter((u) => u.role === "STUDENT");
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-tight">Assignments</h1>
-        <p className="text-muted-foreground text-pretty">
-          Link teachers to what they teach, and students to what they study. Only approved accounts
-          can be assigned.
-        </p>
-      </header>
+    <>
+      <PageHeader
+        title="Assignments"
+        description="Link teachers to what they teach, and students to what they study. Only approved accounts can be assigned."
+      />
 
       <AssignmentsTabs
         teacherAssignments={teacherAssignments as TeacherAssignment[]}
@@ -69,6 +67,6 @@ export default async function AssignmentsPage() {
         teachers={teachers}
         students={students}
       />
-    </div>
+    </>
   );
 }

@@ -1,6 +1,8 @@
 import { Activity } from "lucide-react";
 
+import { EmptyState } from "@/components/admin/empty-state";
 import type { AuditLog } from "@/lib/types/admin";
+import { cn } from "@/lib/utils";
 
 export function formatWhen(iso: string) {
   const date = new Date(iso);
@@ -17,31 +19,44 @@ export function formatWhen(iso: string) {
   return date.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
 }
 
+/** Colour-codes the dot by outcome so the feed can be scanned, not read. */
+const ACTION_DOTS: Record<string, string> = {
+  USER_APPROVED: "bg-emerald-500",
+  USER_ACTIVATED: "bg-emerald-500",
+  USER_REJECTED: "bg-destructive",
+  USER_DEACTIVATED: "bg-destructive",
+  DELETED: "bg-destructive",
+  UNASSIGNED: "bg-destructive",
+  USER_ROLE_CHANGED: "bg-amber-500",
+  UPDATED: "bg-amber-500",
+  CREATED: "bg-sky-500",
+  ASSIGNED: "bg-sky-500",
+};
+
 export function ActivityList({ rows }: { rows: AuditLog[] }) {
   if (rows.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card/40 px-6 py-14 text-center">
-        <span className="flex size-11 items-center justify-center rounded-full bg-muted">
-          <Activity className="size-5 text-muted-foreground" strokeWidth={1.75} />
-        </span>
-        <div className="flex flex-col gap-1">
-          <p className="font-medium">No activity yet</p>
-          <p className="max-w-sm text-sm text-muted-foreground text-pretty">
-            Approvals, role changes, and academic edits will be recorded here as they happen.
-          </p>
-        </div>
-      </div>
+      <EmptyState
+        icon={Activity}
+        title="No activity yet"
+        description="Approvals, role changes, and academic edits will be recorded here as they happen."
+        variant="block"
+      />
     );
   }
 
   return (
-    <ul className="flex flex-col overflow-hidden rounded-xl border border-border bg-card">
+    <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
       {rows.map((row) => (
-        <li
-          key={row.id}
-          className="flex items-start justify-between gap-4 border-b border-border px-4 py-3 last:border-0"
-        >
-          <div className="flex min-w-0 flex-col gap-0.5">
+        <li key={row.id} className="flex items-start gap-3 px-4 py-3">
+          <span
+            aria-hidden
+            className={cn(
+              "mt-1.5 size-2 shrink-0 rounded-full",
+              ACTION_DOTS[row.action] ?? "bg-muted-foreground",
+            )}
+          />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <p className="truncate text-sm">{row.summary ?? row.action.replace(/_/g, " ")}</p>
             <p className="truncate text-xs text-muted-foreground">
               {row.actor_email ?? "System"} · {row.entity_type}
@@ -50,7 +65,7 @@ export function ActivityList({ rows }: { rows: AuditLog[] }) {
           <time
             dateTime={row.created_at}
             title={new Date(row.created_at).toLocaleString()}
-            className="shrink-0 text-xs text-muted-foreground"
+            className="shrink-0 text-xs whitespace-nowrap text-muted-foreground"
           >
             {formatWhen(row.created_at)}
           </time>
