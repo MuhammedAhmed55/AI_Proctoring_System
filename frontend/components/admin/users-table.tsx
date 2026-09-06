@@ -1,0 +1,312 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { MoreVertical } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { DataTable, type Column } from "@/components/admin/data-table";
+import { IdentityCell } from "@/components/admin/user-avatar";
+import { RoleCell, StatusPill } from "@/components/admin/status-pill";
+import { FormAlert } from "@/components/auth/form-parts";
+import type { Profile, Role } from "@/lib/types/auth";
+
+interface UsersTableProps {
+  rows: Profile[];
+  total: number;
+  page: number;
+  pageSize: number;
+  search: string;
+  status: string;
+  role: string;
+}
+
+export function UsersTable({ rows, total, page, pageSize, search, status, role }: UsersTableProps) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [isPending, startTransition] = useTransition();
+  const [searchInput, setSearchInput] = useState(search);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Debounce search so every keystroke isn't a navigation.
+  useEffect(() => {
+    if (searchInput === search) return;
+    const t = setTimeout(() => setParam({ search: searchInput || null, page: null }), 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput]);
+
+  function setParam(next: Record<string, string | number | null>) {
+    const sp = new URLSearchParams(params.toString());
+    for (const [key, value] of Object.entries(next)) {
+      if (value === null || value === "") sp.delete(key);
+      else sp.set(key, String(value));
+    }
+    startTransition(() => router.push(`/admin/users?${sp.toString()}`));
+  }
+
+  async function act(url: string, body: Record<string, unknown>, userId: string) {
+    setError(null);
+    setBusyId(userId);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.message ?? "Something went wrong. Please try again.");
+        return;
+      }
+      startTransition(() => router.refresh());
+    } catch {
+      setError("Network error. Please check your connection and try again.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const columns: Column<Profile>[] = [
+    {
+      key: "user",
+      header: "User",
+      skeleton: "identity",
+      cell: (row) => <IdentityCell name={row.full_name} email={row.email} seed={row.id} />,
+    },
+    {
+      key: "role",
+      header: "Role",
+      skeleton: "text",
+      cell: (row) =>
+        row.role ? (
+          <RoleCell role={row.role} />
+        ) : row.requested_role ? (
+          <span className="text-sm text-muted-foreground">
+            Requested: {row.requested_role.toLowerCase()}
+          </span>
+        ) : (
+          <span className="text-sm text-muted-foreground">—</span>
+        ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      skeleton: "pill",
+      cell: (row) => <StatusPill status={row.status} />,
+    },
+    {
+      key: "created",
+      header: "Created At",
+      skeleton: "text",
+      cell: (row) => (
+        <span className="text-sm text-muted-foreground">
+          {new Date(row.created_at).toLocaleDateString(undefined, {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+          })}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      className: "w-16 text-right",
+      skeleton: "actions",
+      cell: (row) => <RowActions row={row} busy={busyId === row.id} act={act} />,
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      {error && <FormAlert message={error} />}
+
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.id}
+        loading={isPending}
+        total={total}
+        page={page}
+        pageSize={pageSize}
+        onPageChange={(p) => setParam({ page: p })}
+        onPageSizeChange={(s) => setParam({ pageSize: s, page: null })}
+        search={searchInput}
+        onSearchChange={setSearchInput}
+        searchPlaceholder="Search users..."
+        onRefresh={() => startTransition(() => router.refresh())}
+        emptyTitle="No users found"
+        emptyDescription="No accounts match these filters. Try clearing the search or status filter."
+        filters={
+          <>
+            <FilterSelect
+              value={status}
+              onChange={(v) => setParam({ status: v || null, page: null })}
+              label="Status"
+              options={[
+                ["PENDING_APPROVAL", "Pending"],
+                ["APPROVED", "Active"],
+                ["ONBOARDING_REQUIRED", "Onboarding"],
+                ["REJECTED", "Rejected"],
+                ["INACTIVE", "Inactive"],
+              ]}
+            />
+            <FilterSelect
+              value={role}
+              onChange={(v) => setParam({ role: v || null, page: null })}
+              label="Role"
+              options={[
+                ["ADMIN", "Admin"],
+                ["TEACHER", "Teacher"],
+                ["STUDENT", "Student"],
+              ]}
+            />
+          </>
+        }
+      />
+    </div>
+  );
+}
+
+function FilterSelect({
+  value,
+  onChange,
+  label,
+  options,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+  options: [string, string][];
+}) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label={`Filter by ${label.toLowerCase()}`}
+      className="h-9 rounded-full border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <option value="">All {label.toLowerCase()}</option>
+      {options.map(([v, l]) => (
+        <option key={v} value={v}>
+          {l}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function RowActions({
+  row,
+  busy,
+  act,
+}: {
+  row: Profile;
+  busy: boolean;
+  act: (url: string, body: Record<string, unknown>, userId: string) => void;
+}) {
+  const isPending = row.status === "PENDING_APPROVAL";
+  const isApproved = row.status === "APPROVED";
+  const isInactive = row.status === "INACTIVE";
+  const isRejected = row.status === "REJECTED";
+
+  const setRole = (r: Role) => act("/api/admin/users/role", { userId: row.id, role: r }, row.id);
+
+  return (
+    <div className="flex justify-end">
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              disabled={busy}
+              aria-label={`Actions for ${row.full_name ?? row.email}`}
+            />
+          }
+        >
+          <MoreVertical className="size-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuItem render={<Link href={`/admin/users/${row.id}`} />}>
+            View details
+          </DropdownMenuItem>
+
+          {(isPending || isRejected) && row.requested_role && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => act("/api/admin/users/approve", { userId: row.id }, row.id)}
+              >
+                Approve as {row.requested_role.toLowerCase()}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() =>
+                  act(
+                    "/api/admin/users/approve",
+                    {
+                      userId: row.id,
+                      role: row.requested_role === "STUDENT" ? "TEACHER" : "STUDENT",
+                    },
+                    row.id,
+                  )
+                }
+              >
+                Approve as {row.requested_role === "STUDENT" ? "teacher" : "student"}
+              </DropdownMenuItem>
+            </>
+          )}
+
+          {isPending && (
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => act("/api/admin/users/reject", { userId: row.id }, row.id)}
+            >
+              Reject application
+            </DropdownMenuItem>
+          )}
+
+          {(isApproved || isInactive) && (
+            <>
+              <DropdownMenuSeparator />
+              {row.role !== "STUDENT" && (
+                <DropdownMenuItem onClick={() => setRole("STUDENT")}>
+                  Change role to Student
+                </DropdownMenuItem>
+              )}
+              {row.role !== "TEACHER" && (
+                <DropdownMenuItem onClick={() => setRole("TEACHER")}>
+                  Change role to Teacher
+                </DropdownMenuItem>
+              )}
+              {row.role !== "ADMIN" && (
+                <DropdownMenuItem onClick={() => setRole("ADMIN")}>
+                  Make administrator
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant={isApproved ? "destructive" : "default"}
+                onClick={() =>
+                  act("/api/admin/users/active", { userId: row.id, active: isInactive }, row.id)
+                }
+              >
+                {isApproved ? "Deactivate account" : "Activate account"}
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}

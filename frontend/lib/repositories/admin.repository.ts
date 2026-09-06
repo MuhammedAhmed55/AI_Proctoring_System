@@ -1,0 +1,102 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import type {
+  AuditLog,
+  DashboardStats,
+  PagedResult,
+  UserFilters,
+} from "@/lib/types/admin";
+import type { Profile, Role } from "@/lib/types/auth";
+
+/**
+ * Reads run as the signed-in admin, so RLS (migration 011) is what actually
+ * authorizes them — this layer adds no privilege of its own. Writes to
+ * role/status go exclusively through the admin_* RPCs in migration 010.
+ */
+export const adminRepository = {
+  async getDashboardStats(supabase: SupabaseClient) {
+    return supabase.rpc("admin_dashboard_stats").single<DashboardStats>();
+  },
+
+  async listUsers(
+    supabase: SupabaseClient,
+    filters: UserFilters,
+  ): Promise<{ data: PagedResult<Profile> | null; error: { message: string } | null }> {
+    const page = Math.max(1, filters.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 10));
+    const from = (page - 1) * pageSize;
+
+    let query = supabase.from("profiles").select("*", { count: "exact" });
+
+    if (filters.status) query = query.eq("status", filters.status);
+    if (filters.role) query = query.eq("role", filters.role);
+    if (filters.search) {
+      const term = `%${filters.search}%`;
+      query = query.or(`full_name.ilike.${term},email.ilike.${term}`);
+    }
+
+    const { data, error, count } = await query
+      .order("created_at", { ascending: false })
+      .range(from, from + pageSize - 1);
+
+    if (error) return { data: null, error };
+
+    return {
+      data: { rows: (data ?? []) as Profile[], total: count ?? 0, page, pageSize },
+      error: null,
+    };
+  },
+
+  async getUserById(supabase: SupabaseClient, userId: string) {
+    return supabase.from("profiles").select("*").eq("id", userId).single<Profile>();
+  },
+
+  async getStudentOnboarding(supabase: SupabaseClient, userId: string) {
+    return supabase
+      .from("student_onboarding_profiles")
+      .select("*")
+      .eq("profile_id", userId)
+      .maybeSingle();
+  },
+
+  async getTeacherOnboarding(supabase: SupabaseClient, userId: string) {
+    return supabase
+      .from("teacher_onboarding_profiles")
+      .select("*")
+      .eq("profile_id", userId)
+      .maybeSingle();
+  },
+
+  async listAuditLogs(supabase: SupabaseClient, limit = 50, offset = 0) {
+    return supabase
+      .from("audit_logs")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1)
+      .returns<AuditLog[]>();
+  },
+
+  // --- privileged mutations (SECURITY DEFINER RPCs) ---
+
+  async approveUser(supabase: SupabaseClient, userId: string, role?: Role) {
+    return supabase
+      .rpc("admin_approve_user", { p_user_id: userId, p_role: role ?? null })
+      .single<Profile>();
+  },
+
+  async rejectUser(supabase: SupabaseClient, userId: string) {
+    return supabase.rpc("admin_reject_user", { p_user_id: userId }).single<Profile>();
+  },
+
+  async setUserActive(supabase: SupabaseClient, userId: string, active: boolean) {
+    return supabase
+      .rpc("admin_set_user_active", { p_user_id: userId, p_active: active })
+      .single<Profile>();
+  },
+
+  async assignRole(supabase: SupabaseClient, userId: string, role: Role) {
+    return supabase
+      .rpc("admin_assign_role", { p_user_id: userId, p_role: role })
+      .single<Profile>();
+  },
+};

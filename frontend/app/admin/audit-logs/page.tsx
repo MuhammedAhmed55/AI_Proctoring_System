@@ -1,0 +1,144 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ScrollText } from "lucide-react";
+
+import { formatWhen } from "@/components/admin/activity-list";
+import { createClient } from "@/lib/supabase/server";
+import { adminService } from "@/lib/services/admin.service";
+
+export const metadata: Metadata = { title: "Audit logs — ProctorAI Admin" };
+
+const PAGE_SIZE = 25;
+
+const ACTION_STYLES: Record<string, string> = {
+  USER_APPROVED: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+  USER_ACTIVATED: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+  USER_REJECTED: "bg-destructive/12 text-destructive",
+  USER_DEACTIVATED: "bg-destructive/12 text-destructive",
+  DELETED: "bg-destructive/12 text-destructive",
+  UNASSIGNED: "bg-destructive/12 text-destructive",
+  USER_ROLE_CHANGED: "bg-amber-500/12 text-amber-700 dark:text-amber-400",
+  UPDATED: "bg-amber-500/12 text-amber-700 dark:text-amber-400",
+  CREATED: "bg-sky-500/12 text-sky-700 dark:text-sky-400",
+  ASSIGNED: "bg-sky-500/12 text-sky-700 dark:text-sky-400",
+};
+
+export default async function AuditLogsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const raw = Array.isArray(params.page) ? params.page[0] : params.page;
+  const page = Math.max(1, Number(raw) || 1);
+
+  const supabase = await createClient();
+  const { rows, total } = await adminService.listAuditLogs(
+    supabase,
+    PAGE_SIZE,
+    (page - 1) * PAGE_SIZE,
+  );
+
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-col gap-2">
+        <h1 className="text-2xl font-bold tracking-tight">Audit logs</h1>
+        <p className="text-muted-foreground text-pretty">
+          Every administrative change, recorded automatically. This log is append-only — it cannot
+          be edited or deleted from the application.
+        </p>
+      </header>
+
+      {rows.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card/40 px-6 py-16 text-center">
+          <span className="flex size-11 items-center justify-center rounded-full bg-muted">
+            <ScrollText className="size-5 text-muted-foreground" strokeWidth={1.75} />
+          </span>
+          <div className="flex flex-col gap-1">
+            <p className="font-medium">No activity recorded yet</p>
+            <p className="max-w-sm text-sm text-muted-foreground text-pretty">
+              Approvals, role changes, and academic edits will be listed here as they happen.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[46rem] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-border">
+                  <th scope="col" className="px-4 py-3.5 text-left font-medium text-muted-foreground">
+                    Who
+                  </th>
+                  <th scope="col" className="px-4 py-3.5 text-left font-medium text-muted-foreground">
+                    Action
+                  </th>
+                  <th scope="col" className="px-4 py-3.5 text-left font-medium text-muted-foreground">
+                    What
+                  </th>
+                  <th scope="col" className="px-4 py-3.5 text-left font-medium text-muted-foreground">
+                    Entity
+                  </th>
+                  <th scope="col" className="px-4 py-3.5 text-left font-medium text-muted-foreground">
+                    When
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.id} className="border-b border-border last:border-0">
+                    <td className="px-4 py-3">{row.actor_email ?? "System"}</td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${
+                          ACTION_STYLES[row.action] ?? "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {row.action.replace(/_/g, " ").toLowerCase()}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{row.summary ?? "—"}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{row.entity_type}</td>
+                    <td
+                      className="px-4 py-3 text-muted-foreground"
+                      title={new Date(row.created_at).toLocaleString()}
+                    >
+                      {formatWhen(row.created_at)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 border-t border-border px-4 py-3">
+            <p className="text-sm text-muted-foreground">
+              Showing {(page - 1) * PAGE_SIZE + 1} to {Math.min(page * PAGE_SIZE, total)} of {total}{" "}
+              entries
+            </p>
+            <div className="flex items-center gap-2">
+              {page > 1 && (
+                <Link
+                  href={`/admin/audit-logs?page=${page - 1}`}
+                  className="rounded-full border border-border px-3 py-1.5 text-sm transition-colors hover:bg-muted"
+                >
+                  Previous
+                </Link>
+              )}
+              {page < pageCount && (
+                <Link
+                  href={`/admin/audit-logs?page=${page + 1}`}
+                  className="rounded-full border border-border px-3 py-1.5 text-sm transition-colors hover:bg-muted"
+                >
+                  Next
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
