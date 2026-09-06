@@ -1,0 +1,463 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Maximize,
+  Send,
+  Timer,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import {
+  formatCountdown,
+  type AttemptState,
+  type ExamConfig,
+  type PaperQuestion,
+  type ProctoringEventKind,
+  type StudentTest,
+} from "@/lib/types/student";
+import { cn } from "@/lib/utils";
+
+/** How often the countdown is re-checked against the server. */
+const SYNC_INTERVAL_MS = 30_000;
+
+/**
+ * The running exam.
+ *
+ * The countdown is rendered locally for smoothness but is NOT the authority:
+ * seconds_remaining comes from the server, is re-synced every 30 seconds, and
+ * the server finalises the attempt on expiry regardless of what this component
+ * believes. Changing the device clock does nothing.
+ */
+export function ExamRunner({
+  test,
+  config,
+  attemptId,
+  initialState,
+  questions,
+  stream,
+}: {
+  test: StudentTest;
+  config: ExamConfig;
+  attemptId: string;
+  initialState: AttemptState;
+  questions: PaperQuestion[];
+  stream: MediaStream | null;
+}) {
+  const router = useRouter();
+  const [answers, setAnswers] = useState<Record<string, string>>(initialState.answers);
+  const [index, setIndex] = useState(0);
+  const [remaining, setRemaining] = useState<number | null>(initialState.seconds_remaining);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [fullscreenLost, setFullscreenLost] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const submittedRef = useRef(false);
+
+  const question = questions[index];
+  const answeredCount = Object.keys(answers).length;
+
+  useEffect(() => {
+    if (videoRef.current && stream) videoRef.current.srcObject = stream;
+  }, [stream]);
+
+  // The exam owns the camera now; release it whenever this unmounts.
+  useEffect(() => {
+    return () => stream?.getTracks().forEach((track) => track.stop());
+  }, [stream]);
+
+  /** Fire-and-forget: a dropped event must never interrupt the exam. */
+  const recordEvent = useCallback(
+    (kind: ProctoringEventKind, metadata: Record<string, unknown> = {}) => {
+      void fetch(`/api/student/attempts/${attemptId}/events`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, metadata }),
+      }).catch(() => {});
+    },
+    [attemptId],
+  );
+
+  const submit = useCallback(
+    async (auto: boolean) => {
+      if (submittedRef.current) return;
+      submittedRef.current = true;
+      setSubmitting(true);
+      try {
+        const res = await fetch(`/api/student/attempts/${attemptId}/submit`, { method: "POST" });
+        const json = await res.json();
+        if (!res.ok) {
+          submittedRef.current = false;
+          toast.error(json.message ?? "Could not submit. Please try again.");
+          return;
+        }
+        if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+        stream?.getTracks().forEach((track) => track.stop());
+        toast.success(auto ? "Time is up — your test was submitted" : "Test submitted", {
+          description: "Your result is on the Results page.",
+        });
+        router.replace(`/student/results?attempt=${attemptId}`);
+      } catch {
+        submittedRef.current = false;
+        toast.error("Network error. Please try again.");
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [attemptId, router, stream],
+  );
+
+  // --- server-authoritative clock -------------------------------------
+  const untimed = initialState.seconds_remaining === null;
+  useEffect(() => {
+    if (untimed) return;
+
+    const tick = setInterval(() => {
+      setRemaining((prev) => (prev === null ? null : Math.max(0, prev - 1)));
+    }, 1000);
+
+    const sync = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/student/attempts/${attemptId}`);
+        if (!res.ok) return;
+        const { data } = (await res.json()) as { data: AttemptState };
+        // The server may have finalised the attempt while we were counting.
+        if (data.status !== "IN_PROGRESS") {
+          submittedRef.current = true;
+          router.replace(`/student/results?attempt=${attemptId}`);
+          return;
+        }
+        setRemaining(data.seconds_remaining);
+      } catch {
+        // Offline: keep counting locally and re-sync when it returns.
+      }
+    }, SYNC_INTERVAL_MS);
+
+    return () => {
+      clearInterval(tick);
+      clearInterval(sync);
+    };
+  }, [attemptId, untimed, router]);
+
+  useEffect(() => {
+    if (remaining === 0 && !submittedRef.current) void submit(true);
+  }, [remaining, submit]);
+
+  // --- proctoring listeners -------------------------------------------
+  useEffect(() => {
+    if (!config.tab_monitoring) return;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") recordEvent("TAB_SWITCH");
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("blur", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", onVisibility);
+    };
+  }, [config.tab_monitoring, recordEvent]);
+
+  useEffect(() => {
+    if (!config.fullscreen_enforced) return;
+    const onChange = () => {
+      const out = !document.fullscreenElement;
+      setFullscreenLost(out);
+      if (out) recordEvent("FULLSCREEN_EXIT");
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, [config.fullscreen_enforced, recordEvent]);
+
+  useEffect(() => {
+    if (!config.camera_enabled || !stream) return;
+    const tracks = stream.getVideoTracks();
+    const onEnded = () => recordEvent("CAMERA_DISABLED");
+    tracks.forEach((t) => t.addEventListener("ended", onEnded));
+    return () => tracks.forEach((t) => t.removeEventListener("ended", onEnded));
+  }, [config.camera_enabled, stream, recordEvent]);
+
+  // --- answering -------------------------------------------------------
+  async function selectOption(questionId: string, optionId: string) {
+    const previous = answers[questionId];
+    // Optimistic: the radio must respond instantly, not after a round trip.
+    setAnswers((prev) => ({ ...prev, [questionId]: optionId }));
+    setSaving(questionId);
+    setSaveFailed(null);
+
+    try {
+      const res = await fetch(`/api/student/attempts/${attemptId}/answers`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ questionId, optionId }),
+      });
+      if (!res.ok) {
+        const json = await res.json();
+        setAnswers((prev) => {
+          const next = { ...prev };
+          if (previous) next[questionId] = previous;
+          else delete next[questionId];
+          return next;
+        });
+        // The server auto-submits an expired attempt; follow it.
+        if (typeof json.message === "string" && json.message.includes("Time is up")) {
+          submittedRef.current = true;
+          router.replace(`/student/results?attempt=${attemptId}`);
+          return;
+        }
+        setSaveFailed("That answer did not save. Check your connection and try again.");
+      }
+    } catch {
+      setSaveFailed("That answer did not save. Check your connection and try again.");
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  const lowTime = remaining !== null && remaining <= 60;
+
+  const grid = useMemo(
+    () =>
+      questions.map((q, i) => ({
+        index: i,
+        answered: Boolean(answers[q.id]),
+        current: i === index,
+      })),
+    [questions, answers, index],
+  );
+
+  if (!question) {
+    return (
+      <p className="rounded-lg border border-border p-6 text-center text-sm text-muted-foreground">
+        This test has no questions.
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Exam chrome: timer, progress, submit. Sticky so the clock is always
+          visible without hunting for it. */}
+      <header className="sticky top-16 z-20 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card/95 px-4 py-3 backdrop-blur-md">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <h1 className="truncate text-sm font-semibold">{test.title}</h1>
+          <p className="truncate text-xs text-muted-foreground">
+            {answeredCount} of {questions.length} answered
+          </p>
+        </div>
+
+        {config.camera_enabled && stream && (
+          <video
+            ref={videoRef}
+            autoPlay
+            muted
+            playsInline
+            aria-label="Your camera feed"
+            className="hidden h-12 w-16 shrink-0 rounded-md object-cover ring-1 ring-border sm:block"
+          />
+        )}
+
+        {remaining !== null && (
+          <div
+            role="timer"
+            aria-live="off"
+            className={cn(
+              "flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-sm font-semibold tabular-nums",
+              lowTime
+                ? "bg-destructive/12 text-destructive"
+                : "bg-muted text-foreground",
+            )}
+          >
+            <Timer className="size-4" aria-hidden />
+            {formatCountdown(remaining)}
+          </div>
+        )}
+
+        <Button
+          size="lg"
+          onClick={() => setConfirmOpen(true)}
+          disabled={submitting}
+          className="gap-1.5"
+        >
+          <Send className="size-4" aria-hidden />
+          Submit
+        </Button>
+      </header>
+
+      {fullscreenLost && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm">
+          <AlertTriangle
+            className="size-4 shrink-0 text-amber-700 dark:text-amber-400"
+            aria-hidden
+          />
+          <span className="flex-1 text-pretty">
+            You left fullscreen. This has been recorded — return to fullscreen to continue.
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            className="gap-1.5"
+            onClick={() => document.documentElement.requestFullscreen().catch(() => {})}
+          >
+            <Maximize className="size-3.5" aria-hidden />
+            Re-enter
+          </Button>
+        </div>
+      )}
+
+      {saveFailed && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/25 bg-destructive/8 px-4 py-3 text-sm text-destructive"
+        >
+          {saveFailed}
+        </div>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-[1fr_auto]">
+        <article className="flex flex-col gap-5 rounded-lg border border-border bg-card p-5 sm:p-6">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 className="text-sm font-medium text-muted-foreground">
+              Question {index + 1} of {questions.length}
+            </h2>
+            <span className="text-xs text-muted-foreground">
+              {question.marks} {question.marks === 1 ? "mark" : "marks"}
+            </span>
+          </div>
+
+          <p className="text-base leading-relaxed text-pretty">{question.prompt}</p>
+
+          <fieldset className="flex flex-col gap-2.5">
+            <legend className="sr-only">Answer options</legend>
+            {question.options.map((option, i) => {
+              const selected = answers[question.id] === option.id;
+              return (
+                <label
+                  key={option.id}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm transition-colors",
+                    "has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+                    selected
+                      ? "border-primary bg-primary/5"
+                      : "border-border hover:border-primary/40 hover:bg-muted/40",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name={`q-${question.id}`}
+                    checked={selected}
+                    onChange={() => selectOption(question.id, option.id)}
+                    className="size-4 shrink-0 accent-primary outline-none"
+                  />
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {String.fromCharCode(65 + i)}
+                  </span>
+                  <span className="min-w-0 flex-1 break-words">{option.content}</span>
+                  {saving === question.id && selected && (
+                    <Loader2
+                      className="size-3.5 shrink-0 animate-spin text-muted-foreground"
+                      aria-label="Saving"
+                    />
+                  )}
+                </label>
+              );
+            })}
+          </fieldset>
+
+          <div className="flex items-center justify-between gap-3 border-t border-border pt-5">
+            <Button
+              variant="outline"
+              size="lg"
+              disabled={index === 0}
+              onClick={() => setIndex((i) => Math.max(0, i - 1))}
+              className="gap-1.5"
+            >
+              <ChevronLeft className="size-4" aria-hidden />
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="lg"
+              disabled={index === questions.length - 1}
+              onClick={() => setIndex((i) => Math.min(questions.length - 1, i + 1))}
+              className="gap-1.5"
+            >
+              Next
+              <ChevronRight className="size-4" aria-hidden />
+            </Button>
+          </div>
+        </article>
+
+        <nav
+          aria-label="Question navigation"
+          className="flex h-fit flex-col gap-3 rounded-lg border border-border bg-card p-4 lg:w-56"
+        >
+          <p className="text-xs font-medium text-muted-foreground">Questions</p>
+          <ol className="grid grid-cols-8 gap-1.5 lg:grid-cols-5">
+            {grid.map((item) => (
+              <li key={item.index}>
+                <button
+                  type="button"
+                  onClick={() => setIndex(item.index)}
+                  aria-current={item.current ? "true" : undefined}
+                  aria-label={`Question ${item.index + 1}${item.answered ? ", answered" : ", not answered"}`}
+                  className={cn(
+                    "flex size-9 items-center justify-center rounded-md border text-xs font-medium tabular-nums transition-colors",
+                    "outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    item.current
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : item.answered
+                        ? "border-emerald-600/40 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300"
+                        : "border-border text-muted-foreground hover:bg-muted",
+                  )}
+                >
+                  {item.index + 1}
+                </button>
+              </li>
+            ))}
+          </ol>
+          <dl className="flex flex-col gap-1.5 border-t border-border pt-3 text-xs">
+            <Legend className="border-primary bg-primary" label="Current" />
+            <Legend className="border-emerald-600/40 bg-emerald-500/12" label="Answered" />
+            <Legend className="border-border" label="Unanswered" />
+          </dl>
+        </nav>
+      </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        tone="default"
+        title="Submit test?"
+        description={
+          <>
+            You have answered{" "}
+            <span className="font-medium text-foreground">
+              {answeredCount} of {questions.length}
+            </span>{" "}
+            questions. Once submitted you cannot change your answers.
+          </>
+        }
+        confirmLabel="Submit test"
+        onConfirm={() => submit(false)}
+      />
+    </div>
+  );
+}
+
+function Legend({ className, label }: { className: string; label: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className={cn("size-3 shrink-0 rounded border", className)} aria-hidden />
+      <span className="text-muted-foreground">{label}</span>
+    </div>
+  );
+}

@@ -1,0 +1,48 @@
+"use client";
+
+import {
+  BellRing,
+  CalendarClock,
+  FileBarChart,
+  LayoutDashboard,
+  MonitorPlay,
+  UserCircle,
+} from "lucide-react";
+
+import { AppSidebar, type NavGroup } from "@/components/shared/app-sidebar";
+import type { Profile } from "@/lib/types/auth";
+
+/**
+ * Student navigation. Same component the admin and teacher consoles use — only
+ * the items differ, so the collapse behaviour, active states, mobile sheet and
+ * footer are identical across all three roles.
+ */
+const GROUPS: NavGroup[] = [
+  {
+    label: "Exams",
+    items: [
+      { href: "/student", label: "Dashboard", icon: LayoutDashboard, exact: true },
+      { href: "/student/tests", label: "My tests", icon: CalendarClock },
+      { href: "/student/results", label: "Results", icon: FileBarChart },
+    ],
+  },
+  {
+    label: "Account",
+    items: [
+      { href: "/student/notifications", label: "Notifications", icon: BellRing },
+      { href: "/student/profile", label: "Profile", icon: UserCircle },
+    ],
+  },
+];
+
+export function StudentSidebar({ profile }: { profile: Profile }) {
+  return (
+    <AppSidebar
+      homeHref="/student"
+      roleLabel="Student"
+      brandIcon={MonitorPlay}
+      groups={GROUPS}
+      profile={profile}
+    />
+  );
+}
