@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ExamPreflight } from "@/components/student/exam-preflight";
 import { ExamRunner } from "@/components/student/exam-runner";
 import type {
@@ -35,10 +35,23 @@ export function ExamSession({
   const [state, setState] = useState<AttemptState | null>(null);
   const [questions, setQuestions] = useState<PaperQuestion[]>([]);
 
+  // The session owns the camera for the whole exam. Held in a ref so the
+  // teardown below can have EMPTY deps and therefore run only on a real
+  // unmount — keyed on the stream it would fire on StrictMode's double-invoke
+  // and stop the camera before the exam had begun.
+  const ownedStream = useRef<MediaStream | null>(null);
+  useEffect(() => {
+    // Null on StrictMode's first cleanup (start() has not run yet), so that
+    // pass is a no-op; by a genuine unmount it holds the live stream.
+    return () => ownedStream.current?.getTracks().forEach((track) => track.stop());
+  }, []);
+
   async function start(cameraStream: MediaStream | null) {
     setPhase("starting");
     setError(null);
     setStream(cameraStream);
+    // Set in an event handler, not during render.
+    ownedStream.current = cameraStream;
 
     try {
       const created = await fetch("/api/student/attempts", {

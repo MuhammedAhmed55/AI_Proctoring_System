@@ -76,10 +76,12 @@ export function ExamRunner({
   const question = questions[index];
   const answeredCount = Object.keys(answers).length;
 
-  // The exam owns the camera now; release it whenever this unmounts.
-  useEffect(() => {
-    return () => stream?.getTracks().forEach((track) => track.stop());
-  }, [stream]);
+  // NO stream teardown here, deliberately. This component mounts with the
+  // stream already set, and React StrictMode double-invokes effects in
+  // development (mount -> cleanup -> mount) — so a cleanup that stopped the
+  // tracks killed the camera the instant the exam opened, and a stopped track
+  // cannot be restarted. ExamSession owns the stream and tears it down on its
+  // own unmount; submit() below stops it explicitly when the exam ends.
 
   /** Fire-and-forget: a dropped event must never interrupt the exam. */
   const recordEvent = useCallback(

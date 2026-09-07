@@ -128,20 +128,33 @@ export function ProctoringStatus({
           badLabel="Face not visible"
           unavailableLabel="Face check unavailable"
         />
-        <Line
-          ok={(analysis?.person_count ?? 0) <= 1}
-          unavailable={objectsUnavailable}
-          okLabel={`${analysis?.person_count ?? 0} person in frame`}
-          badLabel={`${analysis?.person_count ?? 0} people in frame`}
-          unavailableLabel="Object check unavailable"
-        />
-        <Line
-          ok={(analysis?.objects.length ?? 0) === 0}
-          unavailable={objectsUnavailable}
-          okLabel="No prohibited objects"
-          badLabel="Object detected"
-          unavailableLabel="Object check unavailable"
-        />
+        {/* One line when object detection is off, not the same message twice. */}
+        {objectsUnavailable ? (
+          <Line
+            ok={false}
+            unavailable
+            okLabel=""
+            badLabel=""
+            unavailableLabel="Object check unavailable"
+          />
+        ) : (
+          <>
+            <Line
+              ok={(analysis?.person_count ?? 0) <= 1}
+              unavailable={false}
+              okLabel={`${analysis?.person_count ?? 0} person in frame`}
+              badLabel={`${analysis?.person_count ?? 0} people in frame`}
+              unavailableLabel="Object check unavailable"
+            />
+            <Line
+              ok={(analysis?.objects.length ?? 0) === 0}
+              unavailable={false}
+              okLabel="No prohibited objects"
+              badLabel="Object detected"
+              unavailableLabel="Object check unavailable"
+            />
+          </>
+        )}
       </dl>
 
       {(detectors.face_analysis === false || detectors.object_detection === false) && (
