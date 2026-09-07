@@ -1,10 +1,51 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.v1.endpoints import proctoring
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.core.logging import configure_logging, get_logger
 
-app = FastAPI(title=settings.PROJECT_NAME)
+configure_logging()
+logger = get_logger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """
+    Say plainly at boot what is and is not available.
+
+    Every detector reports itself unavailable rather than returning empty
+    results when it cannot load, so this log is how an operator finds out
+    before a student does.
+    """
+    from app.ai import gemini_client
+    from app.proctoring.face_detector import FaceDetector
+    from app.proctoring.object_detector import ObjectDetector
+
+    face = FaceDetector()
+    logger.info("face analysis:    %s", "ready" if face.available else "UNAVAILABLE")
+    face.close()
+
+    logger.info(
+        "object detection: %s",
+        "ready" if ObjectDetector.shared().available else "UNAVAILABLE",
+    )
+    logger.info(
+        "supabase:         %s",
+        "configured" if settings.supabase_configured else "NOT CONFIGURED",
+    )
+    logger.info(
+        "gemini:           %s",
+        "configured" if gemini_client.is_available() else "not configured (reports fall back)",
+    )
+
+    yield
+
+
+app = FastAPI(title=settings.PROJECT_NAME, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -15,3 +56,4 @@ app.add_middleware(
 )
 
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+app.include_router(proctoring.router, tags=["proctoring"])

@@ -84,7 +84,7 @@ export default async function StudentDashboardPage() {
         </Section>
       )}
 
-      <Section title="At a glance" description="Across every subject you are enrolled in">
+      {/* <Section title="At a glance" description="Across every subject you are enrolled in">
         <SystemOverview
           items={[
             { label: "Upcoming", value: stats.upcoming, icon: CalendarClock },
@@ -93,7 +93,7 @@ export default async function StudentDashboardPage() {
             { label: "Unread alerts", value: unread, icon: BellRing },
           ]}
         />
-      </Section>
+      </Section> */}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Section

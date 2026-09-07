@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileBarChart } from "lucide-react";
 
@@ -60,11 +61,17 @@ export function ResultsTable({
       header: "Student",
       skeleton: "identity",
       cell: (row) => (
-        <IdentityCell
-          name={row.student?.full_name ?? null}
-          email={row.student?.email ?? "—"}
-          seed={row.student_id}
-        />
+        // Opens the attempt, where the proctoring report lives.
+        <Link
+          href={`/teacher/results/${row.id}`}
+          className="block rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <IdentityCell
+            name={row.student?.full_name ?? null}
+            email={row.student?.email ?? "—"}
+            seed={row.student_id}
+          />
+        </Link>
       ),
     },
     {

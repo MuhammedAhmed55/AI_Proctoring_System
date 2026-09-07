@@ -1,0 +1,124 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { createClient } from "@/lib/supabase/client";
+import {
+  ProctoringSocket,
+  captureFrame,
+  type AnalysisFrame,
+  type ProctoringConnectionState,
+  type ProctoringViolation,
+} from "@/lib/proctoring-websocket";
+
+export interface ProctoringState {
+  connection: ProctoringConnectionState;
+  analysis: AnalysisFrame | null;
+  violations: ProctoringViolation[];
+  /** Which backend detectors actually loaded, reported at connect. */
+  detectors: Record<string, boolean>;
+  error: string | null;
+}
+
+/**
+ * Owns the proctoring connection and the frame sampling loop for one attempt.
+ *
+ * Sampling is driven by setTimeout at the rate the SERVER asks for, not
+ * requestAnimationFrame: rAF stops in a background tab, which is exactly when
+ * invigilation matters most.
+ */
+export function useProctoring({
+  attemptId,
+  stream,
+  enabled,
+}: {
+  attemptId: string;
+  stream: MediaStream | null;
+  /** False when this test has camera proctoring switched off. */
+  enabled: boolean;
+}): ProctoringState & { videoRef: React.RefObject<HTMLVideoElement | null> } {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const socketRef = useRef<ProctoringSocket | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stoppedRef = useRef(false);
+
+  const [connection, setConnection] = useState<ProctoringConnectionState>("idle");
+  const [analysis, setAnalysis] = useState<AnalysisFrame | null>(null);
+  const [violations, setViolations] = useState<ProctoringViolation[]>([]);
+  const [detectors, setDetectors] = useState<Record<string, boolean>>({});
+  const [error, setError] = useState<string | null>(null);
+
+  const getToken = useCallback(async () => {
+    try {
+      const supabase = createClient();
+      const { data } = await supabase.auth.getSession();
+      return data.session?.access_token ?? null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!enabled || !stream || !attemptId) return;
+
+    stoppedRef.current = false;
+    const base = process.env.NEXT_PUBLIC_PROCTORING_WS_URL ?? "ws://localhost:8000";
+    const socket = new ProctoringSocket(
+      `${base}/ws/proctoring/${attemptId}`,
+      getToken,
+      {
+        onState: setConnection,
+        onReady: ({ detectors: available }) => {
+          setDetectors(available);
+          setError(null);
+        },
+        onAnalysis: setAnalysis,
+        onViolation: (violation) =>
+          // Newest first, and capped: an exam is not a log viewer, and an
+          // unbounded list would grow all session.
+          setViolations((prev) => [violation, ...prev].slice(0, 50)),
+        onError: setError,
+      },
+    );
+    socketRef.current = socket;
+    void socket.connect();
+
+    const canvas = document.createElement("canvas");
+    canvasRef.current = canvas;
+
+    // Self-rescheduling rather than setInterval: if a capture takes longer
+    // than the interval, intervals would stack up and queue stale frames.
+    const tick = async () => {
+      if (stoppedRef.current) return;
+      const video = videoRef.current;
+      if (video && socket.isOpen) {
+        try {
+          const frame = await captureFrame(video, canvas);
+          if (frame) socket.sendFrame(frame);
+        } catch {
+          // A single dropped frame is not worth surfacing to a student.
+        }
+      }
+      if (!stoppedRef.current) {
+        timerRef.current = setTimeout(tick, 1000 / Math.max(1, socket.sampleFps));
+      }
+    };
+    timerRef.current = setTimeout(tick, 1000);
+
+    return () => {
+      stoppedRef.current = true;
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = null;
+      socket.close();
+      socketRef.current = null;
+    };
+  }, [attemptId, stream, enabled, getToken]);
+
+  // Keep the hidden sampling video wired to the stream.
+  useEffect(() => {
+    if (videoRef.current && stream) videoRef.current.srcObject = stream;
+  }, [stream]);
+
+  return { connection, analysis, violations, detectors, error, videoRef };
+}

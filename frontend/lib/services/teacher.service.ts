@@ -554,4 +554,39 @@ export const teacherService = {
       },
     };
   },
+
+  /**
+   * The proctoring report and event log for one attempt.
+   *
+   * No ownership check here: RLS on proctoring_reports and proctoring_events
+   * already limits both to the owning teacher and admins (migrations 018 and
+   * 022), so another teacher's attempt simply returns nothing.
+   */
+  async getProctoringReport(supabase: SupabaseClient, attemptId: string) {
+    const [reportResult, eventsResult] = await Promise.all([
+      supabase
+        .from("proctoring_reports")
+        .select("attempt_id, risk_score, summary, body, ai_generated, model, generated_at")
+        .eq("attempt_id", attemptId)
+        .maybeSingle(),
+      supabase
+        .from("proctoring_events")
+        .select("kind, occurred_at, confidence, duration_seconds, severity")
+        .eq("attempt_id", attemptId)
+        .order("occurred_at", { ascending: true }),
+    ]);
+
+    if (reportResult.error) {
+      console.error("[teacherService.getProctoringReport]", reportResult.error.message);
+    }
+    if (eventsResult.error) {
+      console.error("[teacherService.getProctoringReport events]", eventsResult.error.message);
+    }
+
+    return {
+      report: (reportResult.data ?? null) as never,
+      events: (eventsResult.data ?? []) as never[],
+    };
+  },
+
 };

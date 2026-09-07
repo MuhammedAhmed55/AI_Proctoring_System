@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { studentService } from "@/lib/services/student.service";
 import { AuthServiceError } from "@/lib/services/auth.service";
+import { requestProctoringReport } from "@/lib/services/proctoring-report.service";
 
 const uuid = z.uuid("Invalid id");
 
@@ -114,6 +115,15 @@ export const studentController = {
     try {
       const supabase = await guard();
       const result = await studentService.submitAttempt(supabase, attemptId);
+
+      // Kick off the proctoring report, but do not await it: the student has
+      // finished and should not wait on a language-model call, and a
+      // proctoring outage must not make a successful submission look failed.
+      // Only on the first submit — a retry would regenerate needlessly.
+      if (!result.already_submitted) {
+        void requestProctoringReport(attemptId);
+      }
+
       return NextResponse.json({ data: result });
     } catch (error) {
       return errorResponse(error);

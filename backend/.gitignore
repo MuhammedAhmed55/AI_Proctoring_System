@@ -7,3 +7,9 @@ venv/
 .mypy_cache/
 .ruff_cache/
 *.egg-info/
+
+# Downloaded CV model weights. Fetched by the setup step in AI_PROCTORING.md
+# rather than committed — they are large and versioned upstream.
+models/
+*.task
+*.pt

@@ -15,6 +15,8 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { ProctoringStatus } from "@/components/exam/proctoring-status";
+import { useProctoring } from "@/components/exam/use-proctoring";
 import {
   formatCountdown,
   type AttemptState,
@@ -60,15 +62,19 @@ export function ExamRunner({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [fullscreenLost, setFullscreenLost] = useState(false);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
   const submittedRef = useRef(false);
+
+  // The AI pipeline. Only runs when this test switched the camera on; the
+  // browser-side listeners below are separate and cover the things a camera
+  // cannot see (tab switches, fullscreen, the camera itself being stopped).
+  const proctoring = useProctoring({
+    attemptId,
+    stream,
+    enabled: config.camera_enabled && stream !== null,
+  });
 
   const question = questions[index];
   const answeredCount = Object.keys(answers).length;
-
-  useEffect(() => {
-    if (videoRef.current && stream) videoRef.current.srcObject = stream;
-  }, [stream]);
 
   // The exam owns the camera now; release it whenever this unmounts.
   useEffect(() => {
@@ -254,17 +260,6 @@ export function ExamRunner({
           </p>
         </div>
 
-        {config.camera_enabled && stream && (
-          <video
-            ref={videoRef}
-            autoPlay
-            muted
-            playsInline
-            aria-label="Your camera feed"
-            className="hidden h-12 w-16 shrink-0 rounded-md object-cover ring-1 ring-border sm:block"
-          />
-        )}
-
         {remaining !== null && (
           <div
             role="timer"
@@ -396,6 +391,18 @@ export function ExamRunner({
           </div>
         </article>
 
+        <div className="flex flex-col gap-5">
+        {config.camera_enabled && stream && (
+          <ProctoringStatus
+            connection={proctoring.connection}
+            analysis={proctoring.analysis}
+            violations={proctoring.violations}
+            detectors={proctoring.detectors}
+            videoRef={proctoring.videoRef}
+            error={proctoring.error}
+          />
+        )}
+
         <nav
           aria-label="Question navigation"
           className="flex h-fit flex-col gap-3 rounded-lg border border-border bg-card p-4 lg:w-56"
@@ -430,6 +437,7 @@ export function ExamRunner({
             <Legend className="border-border" label="Unanswered" />
           </dl>
         </nav>
+        </div>
       </div>
 
       <ConfirmDialog

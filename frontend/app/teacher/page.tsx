@@ -93,7 +93,7 @@ export default async function TeacherDashboardPage() {
         />
       </section>
 
-      <Section title="Assessments" description="Across every subject you teach">
+      {/* <Section title="Assessments" description="Across every subject you teach">
         <SystemOverview
           items={[
             { label: "Drafts", value: stats.drafts, icon: FileEdit },
@@ -102,7 +102,7 @@ export default async function TeacherDashboardPage() {
             { label: "Completed", value: stats.completed, icon: ClipboardList },
           ]}
         />
-      </Section>
+      </Section> */}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Section
