@@ -61,6 +61,14 @@ function toFriendlyError(message: string): string {
     // The unique constraint from migration 015 is the real one-attempt rule.
     return "You already have an attempt for this test.";
   }
+  if (lower.includes("read-only transaction")) {
+    // A STABLE function taking a row lock. Should not happen after migration
+    // 023, but a bare "something went wrong" here cost real debugging time.
+    return (
+      "The database rejected a read. If this is a fresh setup, run " +
+      "supabase/migrations/023."
+    );
+  }
   if (lower.includes("row-level security")) {
     return (
       "The database rejected this request. If this is a fresh setup, re-run " +

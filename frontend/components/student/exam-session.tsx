@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
-
 import { ExamPreflight } from "@/components/student/exam-preflight";
 import { ExamRunner } from "@/components/student/exam-runner";
 import type {
@@ -95,21 +93,15 @@ export function ExamSession({
     );
   }
 
-  if (phase === "starting") {
-    return (
-      <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden />
-        <p className="text-sm text-muted-foreground">Preparing your test…</p>
-      </div>
-    );
-  }
-
+  // Deliberately NOT unmounted while starting: the Start button shows its own
+  // spinner, and keeping this mounted preserves the completed checks and the
+  // camera stream if the start fails.
   return (
     <ExamPreflight
       test={test}
       config={config}
       onReady={start}
-      starting={false}
+      starting={phase === "starting"}
       startError={error}
     />
   );

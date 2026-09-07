@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   AlertTriangle,
   Camera,
@@ -19,6 +19,11 @@ import { Button } from "@/components/ui/button";
 import { FormAlert } from "@/components/auth/form-parts";
 import type { ExamConfig, StudentTest } from "@/lib/types/student";
 import { cn } from "@/lib/utils";
+
+function subscribeToFullscreen(onChange: () => void) {
+  document.addEventListener("fullscreenchange", onChange);
+  return () => document.removeEventListener("fullscreenchange", onChange);
+}
 
 type Stage = "instructions" | "camera" | "system" | "fullscreen" | "ready";
 
@@ -62,8 +67,17 @@ export function ExamPreflight({
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [checks, setChecks] = useState<CheckResult[]>([]);
   const [fullscreenError, setFullscreenError] = useState<string | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  // Reads the CURRENT fullscreen state on mount rather than assuming false and
+  // waiting for a change event. Re-entering this screen while already
+  // fullscreen fires no event, so the previous approach reported "you left
+  // fullscreen" when the student had done nothing.
+  const isFullscreen = useSyncExternalStore(
+    subscribeToFullscreen,
+    () => Boolean(document.fullscreenElement),
+    () => false, // the server has no fullscreen state
+  );
 
   // Keep the preview wired to the stream whenever either changes.
   useEffect(() => {
@@ -78,12 +92,6 @@ export function ExamPreflight({
       if (!handedOff.current) stream?.getTracks().forEach((track) => track.stop());
     };
   }, [stream]);
-
-  useEffect(() => {
-    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
-  }, []);
 
   async function requestCamera() {
     setCameraRequesting(true);
@@ -201,10 +209,19 @@ export function ExamPreflight({
     onReady(stream);
   }
 
+  // A failed start means the exam never took the stream, so this component
+  // owns it again and must stop it on unmount. Without this the camera would
+  // stay on after navigating away.
+  useEffect(() => {
+    if (startError) handedOff.current = false;
+  }, [startError]);
+
   async function enterFullscreen() {
     setFullscreenError(null);
     try {
-      await document.documentElement.requestFullscreen();
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
       setStage("ready");
     } catch {
       setFullscreenError(
