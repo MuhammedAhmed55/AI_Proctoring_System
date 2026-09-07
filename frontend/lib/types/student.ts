@@ -25,6 +25,41 @@ export interface StudentTest {
   attempt_score: number | null;
 }
 
+/** One row of student_list_subjects(): a subject paired with the section it is taught to. */
+export interface StudentSubject {
+  subject_id: string;
+  subject_code: string;
+  subject_title: string;
+  credit_hours: number | null;
+  department_name: string;
+  section_id: string;
+  section_name: string;
+  program_code: string;
+  semester_number: number;
+  teacher_name: string;
+  total_tests: number;
+  upcoming_tests: number;
+  live_tests: number;
+  completed_tests: number;
+  /** Null until something has been marked, so the UI shows a dash not 0%. */
+  average_percentage: number | null;
+}
+
+/** Derived from the subject's own tests — never stored. */
+export function subjectStatus(subject: StudentSubject): {
+  label: string;
+  tone: "live" | "upcoming" | "idle";
+} {
+  if (subject.live_tests > 0) return { label: "Test live now", tone: "live" };
+  if (subject.upcoming_tests > 0) {
+    return {
+      label: `${subject.upcoming_tests} upcoming`,
+      tone: "upcoming",
+    };
+  }
+  return { label: "No tests scheduled", tone: "idle" };
+}
+
 /**
  * Which proctoring steps this specific test requires. Thresholds are absent by
  * design — the runtime needs to know a detector is on, not how much leeway it

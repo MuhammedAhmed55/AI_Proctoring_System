@@ -3,6 +3,7 @@
 import { AppTopbar } from "@/components/shared/app-topbar";
 
 const TITLES = [
+  { prefix: "/student/subjects", title: "My subjects" },
   { prefix: "/student/tests", title: "My tests" },
   { prefix: "/student/results", title: "Results" },
   { prefix: "/student/notifications", title: "Notifications" },

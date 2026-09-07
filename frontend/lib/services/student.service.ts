@@ -9,6 +9,7 @@ import {
   type PaperQuestion,
   type ProctoringEventKind,
   type StudentNotification,
+  type StudentSubject,
   type StudentTest,
 } from "@/lib/types/student";
 
@@ -97,6 +98,16 @@ export const studentService = {
     // Filtered from the eligible set rather than fetched by id, so a test the
     // student cannot sit is simply absent instead of needing its own check.
     return tests.find((test) => test.id === testId) ?? null;
+  },
+
+  /** The subjects this student is enrolled in, with their section and teacher. */
+  async listSubjects(supabase: SupabaseClient): Promise<StudentSubject[]> {
+    const { data, error } = await supabase.rpc("student_list_subjects");
+    if (error) {
+      console.error("[studentService.listSubjects]", error.message);
+      throw new AuthServiceError(toFriendlyError(error.message), 400);
+    }
+    return (data ?? []) as StudentSubject[];
   },
 
   async getExamConfig(supabase: SupabaseClient, testId: string): Promise<ExamConfig> {

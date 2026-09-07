@@ -2,6 +2,7 @@
 
 import {
   BellRing,
+  BookOpen,
   CalendarClock,
   FileBarChart,
   LayoutDashboard,
@@ -22,6 +23,7 @@ const GROUPS: NavGroup[] = [
     label: "Exams",
     items: [
       { href: "/student", label: "Dashboard", icon: LayoutDashboard, exact: true },
+      { href: "/student/subjects", label: "My subjects", icon: BookOpen },
       { href: "/student/tests", label: "My tests", icon: CalendarClock },
       { href: "/student/results", label: "Results", icon: FileBarChart },
     ],
