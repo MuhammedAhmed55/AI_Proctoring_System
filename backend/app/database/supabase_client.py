@@ -199,3 +199,199 @@ def save_report(
     except Exception:
         logger.exception("failed to save report for attempt %s", attempt_id)
         return None
+
+
+def attempt_authorisation(attempt_id: str) -> dict | None:
+    """
+    Who owns this attempt, for the report endpoints.
+
+    Returns {"student_id", "teacher_id", "status"} or None. The caller compares
+    teacher_id against the authenticated user — the same shape of check the
+    WebSocket makes against student_id. Resolved through the service-role
+    client, so it is a fact about the row rather than something the caller's
+    own visibility could influence.
+    """
+    client = get_client()
+    try:
+        response = (
+            client.table("test_attempts")
+            .select("id, student_id, status, tests!inner(teacher_id)")
+            .eq("id", attempt_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception:
+        logger.exception("failed to resolve ownership of attempt %s", attempt_id)
+        return None
+
+    row = getattr(response, "data", None)
+    if not row:
+        return None
+
+    test = row.get("tests") or {}
+    # PostgREST returns an object for a to-one embed, but a list when it cannot
+    # prove the relationship is to-one. Accept both rather than depending on it.
+    if isinstance(test, list):
+        test = test[0] if test else {}
+
+    return {
+        "student_id": str(row.get("student_id")),
+        "teacher_id": str(test.get("teacher_id")) if test.get("teacher_id") else None,
+        "status": row.get("status"),
+    }
+
+
+def user_role(user_id: str) -> str | None:
+    """The caller's role, so an admin can be allowed where a teacher is."""
+    try:
+        response = (
+            get_client()
+            .table("profiles")
+            .select("role, status")
+            .eq("id", user_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception:
+        logger.exception("failed to read role for %s", user_id)
+        return None
+
+    row = getattr(response, "data", None)
+    if not row or row.get("status") != "APPROVED":
+        return None
+    return row.get("role")
+
+
+def load_report(attempt_id: str) -> dict | None:
+    """The stored proctoring report, or None if one was never generated."""
+    try:
+        response = (
+            get_client()
+            .table("proctoring_reports")
+            .select("attempt_id, risk_score, summary, body, ai_generated, model, generated_at")
+            .eq("attempt_id", attempt_id)
+            .maybe_single()
+            .execute()
+        )
+        return getattr(response, "data", None)
+    except Exception:
+        logger.exception("failed to load report for attempt %s", attempt_id)
+        return None
+
+
+def load_review(attempt_id: str) -> dict | None:
+    """The teacher's decision, if one has been recorded (migration 024)."""
+    try:
+        response = (
+            get_client()
+            .table("attempt_reviews")
+            .select("decision, comments, decided_at, reviewed_by")
+            .eq("attempt_id", attempt_id)
+            .maybe_single()
+            .execute()
+        )
+        return getattr(response, "data", None)
+    except Exception:
+        # A missing attempt_reviews table (migration 024 not yet applied) must
+        # not stop a PDF being produced — the decision section simply says no
+        # decision has been recorded.
+        logger.warning("could not load review for attempt %s", attempt_id)
+        return None
+
+
+def profile_name(user_id: str) -> str | None:
+    """A display name for attribution on the PDF. Falls back to the email."""
+    try:
+        response = (
+            get_client()
+            .table("profiles")
+            .select("full_name, email")
+            .eq("id", user_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception:
+        logger.warning("could not read profile %s", user_id)
+        return None
+
+    row = getattr(response, "data", None)
+    if not row:
+        return None
+    return row.get("full_name") or row.get("email")
+
+# ---------------------------------------------------------------------
+# Evidence
+# ---------------------------------------------------------------------
+# Uploads use the service-role key, which is the only credential in the system
+# that can write to the evidence bucket. Reads deliberately do NOT happen here:
+# the teacher UI creates a signed URL under the teacher's own session, so the
+# storage policies decide who may look at an image rather than this process
+# handing one out.
+
+
+def upload_evidence(path: str, payload: bytes) -> bool:
+    """
+    Store one evidence image. Returns False rather than raising.
+
+    An upload failure must never interrupt an exam, so every caller treats
+    False as "this violation has no picture" and carries on.
+    """
+    try:
+        client = get_client()
+    except SupabaseUnavailable:
+        logger.warning("evidence upload skipped: storage is not configured")
+        return False
+
+    try:
+        client.storage.from_(settings.EVIDENCE_BUCKET).upload(
+            path=path,
+            file=payload,
+            file_options={
+                "content-type": "image/jpeg",
+                # Evidence is written once and never revised. An upsert would
+                # let a later frame silently overwrite the image a decision was
+                # based on.
+                "upsert": "false",
+                "cache-control": "3600",
+            },
+        )
+        return True
+    except Exception:
+        logger.exception("failed to upload evidence to %s", path)
+        return False
+
+
+def record_evidence(attempt_id: str, event_id: str, rows: list[dict]) -> int:
+    """
+    Write the metadata for images already uploaded for one event.
+
+    Returns the number of rows written. The RPC re-derives the attempt from the
+    event, so a row cannot be attached to an event belonging to a different
+    attempt even if this process asked it to.
+    """
+    if not rows:
+        return 0
+    try:
+        response = get_client().rpc(
+            "proctoring_record_evidence",
+            {
+                "p_attempt_id": attempt_id,
+                "p_event_id": event_id,
+                "p_items": rows,
+            },
+        ).execute()
+        data = getattr(response, "data", None)
+        return int(data) if isinstance(data, int) else len(rows)
+    except Exception:
+        logger.exception("failed to record evidence for event %s", event_id)
+        return 0
+
+
+def delete_evidence_objects(paths: list[str]) -> None:
+    """Remove images whose metadata could not be written, so none are orphaned."""
+    if not paths:
+        return
+    try:
+        get_client().storage.from_(settings.EVIDENCE_BUCKET).remove(paths)
+    except Exception:
+        logger.warning("could not clean up %d orphaned evidence objects", len(paths))

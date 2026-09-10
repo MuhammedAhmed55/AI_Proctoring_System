@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 
-import { OnboardingFlow } from "@/components/auth/onboarding-flow";
+import { OnboardingWizard } from "@/components/onboarding/onboarding-wizard";
 
 export const metadata: Metadata = {
   title: "Complete Your Profile — ProctorAI",
 };
 
 export default function OnboardingPage() {
-  return <OnboardingFlow />;
+  return <OnboardingWizard />;
 }

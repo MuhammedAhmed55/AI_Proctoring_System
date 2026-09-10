@@ -15,16 +15,25 @@ opencv-python-headless==5.0.0.93
 # Requires models/face_landmarker.task — see AI_PROCTORING.md.
 mediapipe==1.0.1
 
-# Object and person detection. Heavy (pulls torch, ~2GB) and OPTIONAL: without
-# it the face pipeline still runs and object detection reports itself
-# unavailable rather than returning empty results.
-# ultralytics==8.4.142
+# Object and person detection. Heavy - it pulls torch, around 2GB - but phone,
+# book and multiple-person detection do not exist without it, and the pipeline
+# will report object detection as unavailable rather than returning empty
+# results. Install the CPU-only torch build first if size matters:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+ultralytics==8.4.142
 
 # --- AI ----------------------------------------------------------------
 google-genai==2.22.0
+
+# --- Reports -----------------------------------------------------------
+# Server-side PDF rendering of proctoring reports.
+reportlab==5.0.1
 
 # Optional, for the PDF -> MCQ pipeline.
 # pypdf==6.1.3
 
 # --- Tests -------------------------------------------------------------
 pytest==9.0.1
+# Reads text back out of a generated PDF so the report's wording can be
+# asserted on the finished document rather than on the source.
+pdfminer.six==20260107

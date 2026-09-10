@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { SelectField, TextField } from "@/components/shared/field";
+import { DateField, TimeField } from "@/components/shared/date-time-field";
 import { FormAlert } from "@/components/auth/form-parts";
 import type { TeachingAssignment } from "@/lib/types/teacher";
 
@@ -199,8 +200,21 @@ export function TestForm({
         />
 
         <div className="grid gap-5 sm:grid-cols-3">
-          <TextField label="Date" type="date" value={values.date} onChange={set("date")} />
-          <TextField label="Start time" type="time" value={values.time} onChange={set("time")} />
+          {/* Themed pickers rather than native date/time inputs, which render
+              the operating system's own popup and ignore the app entirely. */}
+          <DateField
+            id="test-date"
+            label="Date"
+            value={values.date}
+            onChange={set("date")}
+            minDate={new Date()}
+          />
+          <TimeField
+            id="test-time"
+            label="Start time"
+            value={values.time}
+            onChange={set("time")}
+          />
           <TextField
             label="Duration"
             type="number"

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { teacherService } from "@/lib/services/teacher.service";
 import { AuthServiceError } from "@/lib/services/auth.service";
 import {
+  attemptDecisionSchema,
   createTestSchema,
   proctoringSettingsSchema,
   questionSchema,
@@ -161,6 +162,29 @@ export const teacherController = {
   },
 
   // --- proctoring ----------------------------------------------------
+
+  /**
+   * Record the examiner's decision on an attempt.
+   *
+   * The teacher id is never taken from the request: teacher_record_decision()
+   * reads auth.uid(), re-checks that this teacher owns the test, and writes the
+   * audit entry in the same transaction.
+   */
+  async recordDecision(request: Request, attemptId: string) {
+    try {
+      const { supabase } = await guard();
+      const input = attemptDecisionSchema.parse(await request.json());
+      const review = await teacherService.recordDecision(
+        supabase,
+        attemptId,
+        input.decision,
+        input.comments,
+      );
+      return NextResponse.json({ data: review });
+    } catch (error) {
+      return errorResponse(error);
+    }
+  },
 
   async updateProctoringSettings(request: Request, testId: string) {
     try {

@@ -7,6 +7,7 @@ import {
   ProctoringSocket,
   captureFrame,
   type AnalysisFrame,
+  type CalibrationState,
   type ProctoringConnectionState,
   type ProctoringViolation,
 } from "@/lib/proctoring-websocket";
@@ -17,6 +18,9 @@ export interface ProctoringState {
   violations: ProctoringViolation[];
   /** Which backend detectors actually loaded, reported at connect. */
   detectors: Record<string, boolean>;
+  /** Baseline head position. Until READY, looking-away is measured from zero. */
+  calibration: CalibrationState;
+  calibrationSamples: number;
   error: string | null;
 }
 
@@ -47,6 +51,8 @@ export function useProctoring({
   const [analysis, setAnalysis] = useState<AnalysisFrame | null>(null);
   const [violations, setViolations] = useState<ProctoringViolation[]>([]);
   const [detectors, setDetectors] = useState<Record<string, boolean>>({});
+  const [calibration, setCalibration] = useState<CalibrationState>("PENDING");
+  const [calibrationSamples, setCalibrationSamples] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const getToken = useCallback(async () => {
@@ -72,8 +78,23 @@ export function useProctoring({
         onReady: ({ detectors: available }) => {
           setDetectors(available);
           setError(null);
+          // Measure the neutral head position before judging anything against
+          // it. The server only accepts this near the start of a session, so
+          // it is asked for the moment the socket is usable rather than at
+          // some later point the student controls.
+          if (available.face_analysis !== false) socket.startCalibration();
         },
-        onAnalysis: setAnalysis,
+        onAnalysis: (frame) => {
+          setAnalysis(frame);
+          setCalibration(frame.calibration);
+          setCalibrationSamples(frame.calibration_samples);
+          // The server stops feeding the baseline once it has one; telling it
+          // so releases the frames for normal analysis.
+          if (frame.calibration === "READY" || frame.calibration === "FAILED") {
+            socket.stopCalibration();
+          }
+        },
+        onCalibration: ({ state }) => setCalibration(state),
         onViolation: (violation) =>
           // Newest first, and capped: an exam is not a log viewer, and an
           // unbounded list would grow all session.
@@ -120,5 +141,14 @@ export function useProctoring({
     if (videoRef.current && stream) videoRef.current.srcObject = stream;
   }, [stream]);
 
-  return { connection, analysis, violations, detectors, error, videoRef };
+  return {
+    connection,
+    analysis,
+    violations,
+    detectors,
+    calibration,
+    calibrationSamples,
+    error,
+    videoRef,
+  };
 }

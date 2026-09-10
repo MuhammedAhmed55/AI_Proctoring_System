@@ -15,7 +15,14 @@ import {
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { AttemptStatusBadge } from "@/components/teacher/test-status-badge";
 import { IdentityCell } from "@/components/shared/user-avatar";
-import { percentage, type ResultRow } from "@/lib/types/teacher";
+import {
+  DECISION_LABELS,
+  DECISION_STYLES,
+  percentage,
+  riskBand,
+  type AttemptDecision,
+  type ResultRow,
+} from "@/lib/types/teacher";
 import { cn, formatDateTime } from "@/lib/utils";
 
 /** Base UI treats "" as "no selection", so the all-values option needs a token. */
@@ -23,9 +30,12 @@ const ALL = "__all__";
 
 export function ResultsTable({
   results,
+  reviews,
   initialTestId,
 }: {
   results: ResultRow[];
+  /** Decision per attempt id. Empty when none have been reviewed. */
+  reviews: Record<string, AttemptDecision>;
   /** Pre-filters when arriving from a test's "View results" action. */
   initialTestId?: string;
 }) {
@@ -114,6 +124,46 @@ export function ResultsTable({
       header: "Status",
       skeleton: "pill",
       cell: (row) => <AttemptStatusBadge status={row.status} />,
+    },
+    {
+      key: "priority",
+      header: "Priority",
+      cell: (row) => {
+        const tone = riskBand(row.risk_score);
+        return (
+          <span
+            className={cn(
+              "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap",
+              tone.className,
+            )}
+            title="Review priority. Not a measure of whether any rule was broken."
+          >
+            {tone.label}
+            {row.risk_score !== null && ` · ${row.risk_score}`}
+          </span>
+        );
+      },
+    },
+    {
+      key: "decision",
+      header: "Decision",
+      skeleton: "pill",
+      cell: (row) => {
+        const decision = reviews[row.id];
+        if (!decision) {
+          return <span className="text-sm text-muted-foreground">—</span>;
+        }
+        return (
+          <span
+            className={cn(
+              "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap",
+              DECISION_STYLES[decision],
+            )}
+          >
+            {DECISION_LABELS[decision]}
+          </span>
+        );
+      },
     },
     {
       key: "flags",

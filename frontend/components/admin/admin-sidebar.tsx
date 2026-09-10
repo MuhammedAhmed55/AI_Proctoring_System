@@ -11,7 +11,7 @@ import {
   Users,
 } from "lucide-react";
 
-import { AppSidebar, type NavGroup } from "@/components/shared/app-sidebar";
+import { AppSidebar, type NavGroup, type NavItem } from "@/components/shared/app-sidebar";
 import type { Profile } from "@/lib/types/auth";
 
 /** Admin navigation. The sidebar itself is shared — see AppSidebar. */
@@ -33,6 +33,11 @@ const GROUPS: NavGroup[] = [
   },
 ];
 
+/** Shortcuts repeated in the footer menu, where a signed-in user looks for them. */
+const ACCOUNT_ITEMS: NavItem[] = [
+  { href: "/admin/settings", label: "Settings", icon: Settings },
+];
+
 export function AdminSidebar({ profile }: { profile: Profile }) {
   return (
     <AppSidebar
@@ -41,6 +46,7 @@ export function AdminSidebar({ profile }: { profile: Profile }) {
       brandIcon={ShieldCheck}
       groups={GROUPS}
       profile={profile}
+      accountItems={ACCOUNT_ITEMS}
     />
   );
 }

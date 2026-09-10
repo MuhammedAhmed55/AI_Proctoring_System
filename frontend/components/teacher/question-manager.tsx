@@ -2,7 +2,7 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp, HelpCircle, Loader2, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, HelpCircle, Loader2, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -97,6 +97,23 @@ export function QuestionManager({
       ...prev,
       options: prev.options.map((o, i) => (i === index ? { ...o, content } : o)),
     }));
+  }
+
+  /**
+   * Drop one option.
+   *
+   * Refused below two, which is the minimum a multiple-choice question can
+   * have, and if the correct answer is removed the first remaining option
+   * inherits it — a question with no correct answer cannot be published, so
+   * leaving it unset would produce a failure at publish time rather than here.
+   */
+  function removeOption(index: number) {
+    setDraft((prev) => {
+      if (prev.options.length <= 2) return prev;
+      const options = prev.options.filter((_, i) => i !== index);
+      if (!options.some((o) => o.isCorrect)) options[0] = { ...options[0], isCorrect: true };
+      return { ...prev, options };
+    });
   }
 
   function setCorrect(index: number) {
@@ -360,8 +377,19 @@ export function QuestionManager({
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
+        {/*
+          Three rows: header, scrolling body, footer. The whole form used to be
+          one `overflow-y-auto` box, which scrolled the title and the buttons
+          out of view along with the fields — and because a box that scrolls on
+          one axis will scroll on the other, an option row that could not shrink
+          produced the horizontal scrollbar in the bug report.
+
+          `min-h-0` is what actually lets the middle row scroll: without it a
+          grid row refuses to shrink below its content and the box grows past
+          the dialog instead.
+        */}
+        <DialogContent className="grid max-h-[min(90vh,44rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 p-0 sm:max-w-xl">
+          <DialogHeader className="gap-1.5 border-b border-border px-5 py-4">
             <DialogTitle>{editing ? "Edit question" : "Add question"}</DialogTitle>
             <DialogDescription>
               Mark exactly one option as the correct answer. Marks are added to the test total
@@ -370,9 +398,12 @@ export function QuestionManager({
           </DialogHeader>
 
           <form
+            id="question-form"
             onSubmit={handleSubmit}
             noValidate
-            className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto"
+            // min-w-0 stops a wide child forcing the row wider than the dialog,
+            // which is what put a scrollbar along the bottom.
+            className="flex min-h-0 min-w-0 flex-col gap-5 overflow-y-auto px-5 py-5"
           >
             {error && <FormAlert message={error} />}
 
@@ -384,7 +415,7 @@ export function QuestionManager({
               required
             />
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-[1fr_7rem]">
               <SelectField
                 label="Type"
                 value={draft.questionType}
@@ -404,75 +435,122 @@ export function QuestionManager({
               />
             </div>
 
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-sm leading-none font-medium">
-                Options
-                <span className="ml-2 text-xs font-normal text-muted-foreground">
+            <fieldset className="flex min-w-0 flex-col gap-2">
+              <legend className="mb-2 flex w-full items-baseline justify-between gap-3 text-sm leading-none font-medium">
+                <span>Options</span>
+                <span className="text-xs font-normal text-muted-foreground">
                   Select the correct answer
                 </span>
               </legend>
 
-              {draft.options.map((option, index) => (
-                <div key={index} className="flex items-center gap-2">
-                  <label
-                    className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-input transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/50 hover:bg-muted"
-                    title="Mark as the correct answer"
-                  >
-                    <input
-                      type="radio"
-                      name="correct-option"
-                      checked={option.isCorrect}
-                      onChange={() => setCorrect(index)}
-                      className="size-4 accent-primary outline-none"
-                    />
-                    <span className="sr-only">Option {index + 1} is correct</span>
-                  </label>
-                  <Input
-                    value={option.content}
-                    onChange={(e) => setOptionContent(index, e.target.value)}
-                    placeholder={`Option ${index + 1}`}
-                    aria-label={`Option ${index + 1}`}
-                    readOnly={draft.questionType === "TRUE_FALSE"}
-                    className="h-9 w-full"
-                  />
-                </div>
-              ))}
+              <div role="radiogroup" aria-label="Correct answer" className="flex flex-col gap-2">
+                {draft.options.map((option, index) => (
+                  // min-w-0 on the row and on the input wrapper: an <input> has
+                  // an intrinsic width from its size attribute, and a flex item
+                  // will not shrink below that unless told it may.
+                  <div key={index} className="flex min-w-0 items-center gap-2">
+                    <label
+                      className={cn(
+                        "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors",
+                        "has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+                        // The correct option is tinted rather than only
+                        // carrying a filled dot, so which answer is right is
+                        // legible at a glance instead of needing a second look.
+                        option.isCorrect
+                          ? "border-primary/40 bg-primary/10"
+                          : "border-input hover:bg-muted",
+                      )}
+                      title="Mark as the correct answer"
+                    >
+                      <input
+                        type="radio"
+                        name="correct-option"
+                        checked={option.isCorrect}
+                        onChange={() => setCorrect(index)}
+                        className="size-4 accent-primary outline-none"
+                      />
+                      <span className="sr-only">Option {index + 1} is correct</span>
+                    </label>
 
-              {draft.questionType === "MCQ_SINGLE" && draft.options.length < 8 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="mt-1 w-fit gap-1.5"
-                  onClick={() =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      options: [...prev.options, { content: "", isCorrect: false }],
-                    }))
-                  }
-                >
-                  <Plus className="size-3.5" aria-hidden />
-                  Add option
-                </Button>
+                    <Input
+                      value={option.content}
+                      onChange={(e) => setOptionContent(index, e.target.value)}
+                      placeholder={`Option ${index + 1}`}
+                      aria-label={`Option ${index + 1}`}
+                      readOnly={draft.questionType === "TRUE_FALSE"}
+                      className="h-9 w-full min-w-0 flex-1 read-only:text-muted-foreground"
+                    />
+
+                    {/* True/False has exactly two fixed options, and a
+                        multiple-choice question needs at least two, so the
+                        control is absent rather than present-and-disabled. */}
+                    {draft.questionType === "MCQ_SINGLE" && draft.options.length > 2 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="shrink-0 text-muted-foreground hover:text-destructive"
+                        onClick={() => removeOption(index)}
+                        aria-label={`Remove option ${index + 1}`}
+                      >
+                        <X className="size-4" aria-hidden />
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {draft.questionType === "MCQ_SINGLE" && (
+                <div className="mt-1 flex items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-fit gap-1.5"
+                    disabled={draft.options.length >= 8}
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        options: [...prev.options, { content: "", isCorrect: false }],
+                      }))
+                    }
+                  >
+                    <Plus className="size-3.5" aria-hidden />
+                    Add option
+                  </Button>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {draft.options.length} of 8
+                  </span>
+                </div>
               )}
             </fieldset>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                size="lg"
-                onClick={() => setOpen(false)}
-                disabled={submitting}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" size="lg" disabled={submitting} className="gap-2">
-                {submitting && <Loader2 className="size-4 animate-spin" aria-hidden />}
-                {editing ? "Save changes" : "Add question"}
-              </Button>
-            </DialogFooter>
           </form>
+
+          {/* Outside the scrolling form, so the actions stay put. `form=` keeps
+              the submit button wired to it from here. */}
+          {/* DialogFooter carries -mx-4/-mb-4 to bleed out of the dialog's own
+              p-4; this dialog has none, so those are cancelled here. */}
+          <DialogFooter className="mx-0 mb-0 rounded-b-xl px-5 py-4">
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={() => setOpen(false)}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="question-form"
+              size="lg"
+              disabled={submitting}
+              className="gap-2"
+            >
+              {submitting && <Loader2 className="size-4 animate-spin" aria-hidden />}
+              {editing ? "Save changes" : "Add question"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

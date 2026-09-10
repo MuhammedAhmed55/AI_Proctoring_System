@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Loader2, LogOut } from "lucide-react";
+import { ChevronsUpDown, Loader2, LogOut } from "lucide-react";
 
 import {
   Sidebar,
@@ -20,6 +20,14 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import type { Profile } from "@/lib/types/auth";
 
@@ -44,6 +52,14 @@ interface AppSidebarProps {
   brandIcon: LucideIcon;
   groups: NavGroup[];
   profile: Profile;
+  /**
+   * Shortcuts for the footer menu — profile, notifications, settings.
+   *
+   * Passed in rather than derived from `groups`, because "the account items"
+   * is a decision each console makes, not something to infer from a group
+   * happening to be labelled "Account".
+   */
+  accountItems?: NavItem[];
 }
 
 /**
@@ -59,6 +75,7 @@ export function AppSidebar({
   brandIcon: BrandIcon,
   groups,
   profile,
+  accountItems = [],
 }: AppSidebarProps) {
   const pathname = usePathname();
   const { setOpenMobile, isMobile } = useSidebar();
@@ -132,26 +149,12 @@ export function AppSidebar({
       <SidebarFooter className="border-t border-sidebar-border">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              tooltip={profile.full_name || profile.email}
-              className="cursor-default hover:bg-transparent active:bg-transparent"
-              render={<div />}
-            >
-              <UserAvatar
-                name={profile.full_name}
-                email={profile.email}
-                seed={profile.id}
-                className="size-8"
-              />
-              <span className="grid flex-1 text-left leading-tight">
-                <span className="truncate font-medium">{profile.full_name || roleLabel}</span>
-                <span className="truncate text-xs text-muted-foreground">{profile.email}</span>
-              </span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SignOutMenuButton />
+            <UserMenu
+              profile={profile}
+              roleLabel={roleLabel}
+              accountItems={accountItems}
+              onNavigate={closeOnMobile}
+            />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
@@ -162,36 +165,138 @@ export function AppSidebar({
 }
 
 /**
- * Mirrors LogoutButton's behaviour, styled as a sidebar row so it lines up
- * with the nav rather than sitting in the top bar as a stray pill.
+ * The signed-in user, and everything that belongs to them.
+ *
+ * Previously the footer was an inert identity row with a permanent "Sign out"
+ * button nailed underneath it — two rows for one person, and the most
+ * destructive action in the console sitting one stray click away at the edge
+ * of every page.
+ *
+ * Now the row itself is the trigger: it opens a menu holding the account
+ * shortcuts and sign-out, which is the pattern this sidebar's own dropdowns
+ * already use elsewhere. Sign-out is styled as destructive and separated from
+ * the links above it.
  */
-function SignOutMenuButton() {
+function UserMenu({
+  profile,
+  roleLabel,
+  accountItems,
+  onNavigate,
+}: {
+  profile: Profile;
+  roleLabel: string;
+  accountItems: NavItem[];
+  onNavigate: () => void;
+}) {
   const router = useRouter();
+  const { isMobile } = useSidebar();
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const name = profile.full_name || roleLabel;
 
   async function handleLogout() {
     setIsSubmitting(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } finally {
+      // Unchanged from the button this replaces: same endpoint, same
+      // destination, same refresh to clear the cached session.
       router.push("/login");
       router.refresh();
     }
   }
 
   return (
-    <SidebarMenuButton
-      tooltip="Sign out"
-      disabled={isSubmitting}
-      onClick={handleLogout}
-      className="h-11 md:h-8"
-    >
-      {isSubmitting ? (
-        <Loader2 className="animate-spin" aria-hidden />
-      ) : (
-        <LogOut strokeWidth={1.75} aria-hidden />
-      )}
-      <span>Sign out</span>
-    </SidebarMenuButton>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <SidebarMenuButton
+            size="lg"
+            aria-label={`Account menu for ${name}`}
+            // Deliberately no `tooltip`. SidebarMenuButton wraps its render in
+            // a TooltipTrigger when one is set, which swallows this trigger's
+            // own handlers and the menu never opens. Nothing is lost: the menu
+            // itself repeats the name and email, which is all a tooltip would
+            // have said when the sidebar is collapsed to icons.
+            className="data-[popup-open]:bg-sidebar-accent data-[popup-open]:text-sidebar-accent-foreground"
+          />
+        }
+      >
+        <UserAvatar
+          name={profile.full_name}
+          email={profile.email}
+          seed={profile.id}
+          className="size-8"
+        />
+        <span className="grid flex-1 text-left leading-tight">
+          <span className="truncate font-medium">{name}</span>
+          <span className="truncate text-xs text-muted-foreground">{profile.email}</span>
+        </span>
+        <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" aria-hidden />
+      </DropdownMenuTrigger>
+
+      <DropdownMenuContent
+        // Beside the sidebar on desktop, above the row on mobile where there
+        // is no room to the side.
+        side={isMobile ? "top" : "right"}
+        align="end"
+        sideOffset={8}
+        // Base UI sizes the popup to the anchor by default; the trigger is
+        // a narrow icon when collapsed, so a floor is set instead.
+        className="w-auto min-w-60"
+      >
+        {/* The menu repeats who you are. Collapsed to icons, the trigger shows
+            only an avatar, so without this the menu would open with no
+            indication of whose account it belongs to. */}
+        <div className="flex items-center gap-2 px-2 py-2 text-sm">
+          <UserAvatar
+            name={profile.full_name}
+            email={profile.email}
+            seed={profile.id}
+            className="size-8"
+          />
+          <span className="grid min-w-0 flex-1 leading-tight">
+            <span className="truncate font-medium">{name}</span>
+            <span className="truncate text-xs text-muted-foreground">{profile.email}</span>
+          </span>
+        </div>
+
+        {accountItems.length > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              {accountItems.map((item) => (
+                <DropdownMenuItem
+                  key={item.href}
+                  onClick={onNavigate}
+                  render={<Link href={item.href} />}
+                >
+                  <item.icon strokeWidth={1.75} aria-hidden />
+                  {item.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+          </>
+        )}
+
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          disabled={isSubmitting}
+          // closeOnClick is off so the row can show its spinner: the sign-out
+          // request outlives the menu, and a menu that vanishes leaves no sign
+          // that anything is happening.
+          closeOnClick={false}
+          onClick={handleLogout}
+        >
+          {isSubmitting ? (
+            <Loader2 className="animate-spin" aria-hidden />
+          ) : (
+            <LogOut strokeWidth={1.75} aria-hidden />
+          )}
+          Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

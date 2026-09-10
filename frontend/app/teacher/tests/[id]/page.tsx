@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Users } from "lucide-react";
+import { ArrowLeft, BarChart3, Users } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
@@ -14,6 +14,7 @@ import { TestEditorTabs } from "@/components/teacher/test-editor-tabs";
 import { TestForm } from "@/components/teacher/test-form";
 import { TestPreview } from "@/components/teacher/test-preview";
 import { TestStatusBadge } from "@/components/teacher/test-status-badge";
+import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/services/session.service";
 import { teacherService } from "@/lib/services/teacher.service";
@@ -84,8 +85,21 @@ export default async function TeacherTestPage({
           test.section?.name ?? "—"
         }`}
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <TestStatusBadge status={status} />
+            {/* Only once the exam has run: analytics on a draft would be an
+                empty page with a "not started" count and nothing else. */}
+            {status !== "DRAFT" && (
+              <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={<Link href={`/teacher/tests/${test.id}/analytics`} />}
+              >
+                <BarChart3 className="size-4" aria-hidden />
+                Analytics
+              </Button>
+            )}
             <PublishActions
               testId={test.id}
               title={test.title}

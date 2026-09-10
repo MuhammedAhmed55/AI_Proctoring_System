@@ -24,13 +24,19 @@ export default async function TeacherResultsPage({
   const results = await teacherService.listResults(supabase, profile.id);
   const initialTestId = results.some((r) => r.test?.id === rawTest) ? rawTest : undefined;
 
+  // One extra read for the whole table rather than one per row.
+  const reviews = await teacherService.listAttemptReviews(
+    supabase,
+    results.map((row) => row.id),
+  );
+
   return (
     <>
       <PageHeader
         title="Results"
         description="Attempts on tests you own. Results for other teachers' tests are not accessible."
       />
-      <ResultsTable results={results} initialTestId={initialTestId} />
+      <ResultsTable results={results} reviews={reviews} initialTestId={initialTestId} />
     </>
   );
 }

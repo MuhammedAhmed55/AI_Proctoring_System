@@ -18,6 +18,8 @@ export type ProctoringConnectionState =
   | "closed"
   | "unauthorised";
 
+export type CalibrationState = "PENDING" | "COLLECTING" | "READY" | "FAILED";
+
 export interface AnalysisFrame {
   face_detected: boolean;
   looking_away: boolean;
@@ -28,6 +30,11 @@ export interface AnalysisFrame {
   face_available: boolean;
   objects_available: boolean;
   frame_index: number;
+  /** Baseline head position. Until READY, angles are measured against zero. */
+  calibration: CalibrationState;
+  calibration_samples: number;
+  /** Present only when the server runs with PROCTORING_DEBUG on. */
+  debug?: Record<string, unknown>;
 }
 
 export interface ProctoringViolation {
@@ -45,6 +52,7 @@ export interface ProctoringHandlers {
   onReady?: (info: { fps: number; detectors: Record<string, boolean> }) => void;
   onAnalysis?: (frame: AnalysisFrame) => void;
   onViolation?: (violation: ProctoringViolation) => void;
+  onCalibration?: (info: { state: CalibrationState; accepted: boolean }) => void;
   onError?: (message: string) => void;
 }
 
@@ -130,6 +138,11 @@ export class ProctoringSocket {
         case "violation":
           this.handlers.onViolation?.(message.data as ProctoringViolation);
           break;
+        case "calibration":
+          this.handlers.onCalibration?.(
+            message.data as { state: CalibrationState; accepted: boolean },
+          );
+          break;
         case "error":
           this.handlers.onError?.(
             (message.data as { message?: string })?.message ?? "Proctoring error",
@@ -169,6 +182,27 @@ export class ProctoringSocket {
     this.retryTimer = setTimeout(() => void this.connect(), delay);
   }
 
+  /**
+   * Ask the server to measure this student's neutral head position.
+   *
+   * The client cannot compute or supply the baseline — it only asks for one to
+   * be taken, and the server refuses outside a window near the start of the
+   * session. Otherwise a modified client could re-baseline mid-exam and make
+   * whatever direction it was facing the new "forward".
+   */
+  startCalibration(): void {
+    this.sendControl({ type: "calibrate_start" });
+  }
+
+  stopCalibration(): void {
+    this.sendControl({ type: "calibrate_stop" });
+  }
+
+  private sendControl(message: Record<string, unknown>): void {
+    if (this.socket?.readyState !== WebSocket.OPEN) return;
+    this.socket.send(JSON.stringify(message));
+  }
+
   /** Send one encoded frame. Dropped silently while the socket is down. */
   sendFrame(blob: ArrayBuffer): void {
     if (this.socket?.readyState !== WebSocket.OPEN) return;
@@ -195,18 +229,30 @@ export class ProctoringSocket {
 /**
  * Grabs one frame from a video element as encoded bytes.
  *
- * Downscaled and JPEG-compressed here rather than sent raw: a 1280x720 raw
- * frame is ~2.7MB, the same frame at 640px wide and 60% quality is ~30KB, and
- * the backend downscales to 640 anyway.
+ * RESOLUTION AND QUALITY MATTER HERE, more than they look like they should.
+ * A hand-held phone occupies a few dozen pixels, and both of the previous
+ * defaults were working against detecting it:
+ *
+ *   - 640px capped the frame below what small-object detection needs. Measured
+ *     on a phone-sized object, confidence rose from 0.18 at 640px to 0.29 at
+ *     960px, and roughly doubled for a partially occluded one.
+ *   - JPEG quality 0.6 destroys exactly the fine edge detail the detector
+ *     keys on, before the frame is ever transmitted.
+ *
+ * 960px at quality 0.82 is around 90KB — a few times the old size, but this is
+ * five frames a second on a local network, not a video upload, and it is the
+ * difference between phone detection working and not.
  */
 export async function captureFrame(
   video: HTMLVideoElement,
   canvas: HTMLCanvasElement,
-  maxWidth = 640,
-  quality = 0.6,
+  maxWidth = 960,
+  quality = 0.82,
 ): Promise<ArrayBuffer | null> {
   if (!video.videoWidth || !video.videoHeight) return null;
 
+  // Only ever shrinks. Upscaling a 640px webcam feed to 960 would add bytes
+  // and invent no detail.
   const scale = Math.min(1, maxWidth / video.videoWidth);
   canvas.width = Math.round(video.videoWidth * scale);
   canvas.height = Math.round(video.videoHeight * scale);
@@ -220,3 +266,18 @@ export async function captureFrame(
   );
   return blob ? await blob.arrayBuffer() : null;
 }
+
+/**
+ * Camera constraints for proctoring.
+ *
+ * `{ video: true }` lets the browser pick, and browsers commonly pick 640x480.
+ * Asking for 1280x720 costs nothing when the camera cannot provide it —
+ * `ideal` degrades rather than failing — and is what gives object detection
+ * something to work with.
+ */
+export const PROCTORING_VIDEO_CONSTRAINTS: MediaTrackConstraints = {
+  width: { ideal: 1280 },
+  height: { ideal: 720 },
+  frameRate: { ideal: 15, max: 30 },
+  facingMode: "user",
+};

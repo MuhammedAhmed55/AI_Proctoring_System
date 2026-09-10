@@ -58,6 +58,25 @@ _SEVERITY = {
 }
 
 
+class Phase(str, Enum):
+    """
+    Where an event is in its life.
+
+    Named states rather than a scattering of booleans, because the whole point
+    of this module is that a detection is not a violation until it has earned
+    it, and the stages between those two things need to be nameable.
+    """
+
+    # Seen, but not yet for long enough or in enough frames to count.
+    CONFIRMING = "CONFIRMING"
+    # Confirmed and running. One event, however long it lasts.
+    ACTIVE = "ACTIVE"
+    # Momentarily undetected, inside the recovery window. Still one event.
+    RECOVERING = "RECOVERING"
+    # Finished, with a real duration.
+    CLOSED = "CLOSED"
+
+
 @dataclass
 class ViolationEvent:
     """An opened or closed event. Duration is real elapsed time, not frame count."""
@@ -68,6 +87,16 @@ class ViolationEvent:
     confidence: float | None = None
     metadata: dict = field(default_factory=dict)
     ended_at: float | None = None
+    phase: Phase = Phase.ACTIVE
+    # How many separate frames observed the condition. Recorded because "seen
+    # in 14 frames over 6 seconds" and "seen in 2" are very different things
+    # for a teacher weighing a marginal detection.
+    frames: int = 0
+    # Evidence captured while this event was open, filled in by the pipeline.
+    # Held here rather than written immediately because the database row this
+    # must reference does not exist until the event closes.
+    evidence: list = field(default_factory=list)
+    last_evidence_at: float | None = None
 
     @property
     def duration(self) -> float:
@@ -80,6 +109,14 @@ class _Track:
 
     # When the condition was first seen in the current run. None = not present.
     first_seen: float | None = None
+    # The most recent frame that actually saw it, so a run that ends inside the
+    # recovery window is stamped with the time it really stopped rather than
+    # the time we gave up waiting for it.
+    last_present: float | None = None
+    # Frames in this run that saw the condition, and consecutive ones that did
+    # not. The second is what the recovery window counts against.
+    present_frames: int = 0
+    absent_frames: int = 0
     # Set once the run passes its threshold and an event is opened.
     open_event: ViolationEvent | None = None
     # When the last event of this kind closed, for the cooldown.
@@ -87,6 +124,14 @@ class _Track:
     # Best confidence seen during the current run.
     peak_confidence: float | None = None
     peak_metadata: dict = field(default_factory=dict)
+
+    def reset_run(self) -> None:
+        self.first_seen = None
+        self.last_present = None
+        self.present_frames = 0
+        self.absent_frames = 0
+        self.peak_confidence = None
+        self.peak_metadata = {}
 
 
 @dataclass(frozen=True)
@@ -102,6 +147,8 @@ class Thresholds:
     object_persistence: float = settings.OBJECT_PERSISTENCE_THRESHOLD
     multiple_person: float = settings.MULTIPLE_PERSON_THRESHOLD
     cooldown: float = settings.EVENT_COOLDOWN_SECONDS
+    object_confirm_frames: int = settings.OBJECT_CONFIRMATION_FRAMES
+    object_recovery_frames: int = settings.OBJECT_RECOVERY_FRAMES
 
     @classmethod
     def from_settings_row(cls, row: dict | None) -> "Thresholds":
@@ -168,19 +215,37 @@ class ViolationEngine:
         threshold: float,
         confidence: float | None = None,
         metadata: dict | None = None,
+        confirm_frames: int = 1,
+        recovery_frames: int = 0,
     ) -> tuple[ViolationEvent | None, ViolationEvent | None]:
         """
         Advance one condition by one frame.
 
-        Returns (opened, closed) — either or both may be None. This is the only
-        place an event is created or completed, so the debounce, threshold and
-        cooldown rules cannot be bypassed by adding a new detector.
+        Returns (opened, closed) - either or both may be None. This is the only
+        place an event is created or completed, so the debounce, threshold,
+        confirmation, recovery and cooldown rules cannot be bypassed by adding
+        a new detector.
+
+        Four gates, and a detection must clear all of them:
+
+          threshold       the condition has held for this many seconds
+          confirm_frames  and was seen in this many separate frames
+          recovery_frames once open, it survives this many missed frames
+          cooldown        and the same kind cannot reopen immediately after
+
+        `confirm_frames` exists because a duration alone is not enough when
+        detection is intermittent: at 2.5 detections a second, one hit followed
+        by a gap and another hit spans two seconds without the object having
+        been reliably present. `recovery_frames` is the mirror image - a phone
+        held steadily still drops out of individual frames, and without it that
+        single detection becomes a string of short events.
         """
         track = self._tracks[kind]
         opened: ViolationEvent | None = None
         closed: ViolationEvent | None = None
 
         if present:
+            track.absent_frames = 0
             if track.first_seen is None:
                 track.first_seen = now
                 track.peak_confidence = confidence
@@ -192,33 +257,65 @@ class ViolationEngine:
                 track.peak_confidence = confidence
                 track.peak_metadata = metadata or {}
 
+            track.present_frames += 1
+            track.last_present = now
+
+            if track.open_event is not None:
+                # Already running; a recovering event is back to active.
+                track.open_event.phase = Phase.ACTIVE
+                track.open_event.frames = track.present_frames
+                track.open_event.confidence = track.peak_confidence
+                return None, None
+
             held_for = now - track.first_seen
             cooling = (
                 track.last_closed is not None
                 and (now - track.last_closed) < self.thresholds.cooldown
             )
 
-            if track.open_event is None and held_for >= threshold and not cooling:
+            if (
+                held_for >= threshold
+                and track.present_frames >= max(1, confirm_frames)
+                and not cooling
+            ):
                 track.open_event = ViolationEvent(
                     kind=kind,
                     severity=_SEVERITY[kind],
                     started_at=track.first_seen,
                     confidence=track.peak_confidence,
                     metadata=dict(track.peak_metadata),
+                    phase=Phase.ACTIVE,
+                    frames=track.present_frames,
                 )
                 opened = track.open_event
         else:
+            if track.first_seen is None and track.open_event is None:
+                # Nothing in flight; nothing to do.
+                return None, None
+
+            track.absent_frames += 1
+            if track.absent_frames <= max(0, recovery_frames):
+                # Inside the recovery window. Hold the state rather than
+                # tearing it down, so a flicker in detection does not split one
+                # violation into several.
+                if track.open_event is not None:
+                    track.open_event.phase = Phase.RECOVERING
+                return None, None
+
             if track.open_event is not None:
-                track.open_event.ended_at = now
+                # Stamped with the last frame that actually saw it, so the
+                # recovery window does not inflate every duration.
+                track.open_event.ended_at = track.last_present or now
                 track.open_event.confidence = track.peak_confidence
+                track.open_event.frames = track.present_frames
+                track.open_event.phase = Phase.CLOSED
                 closed = track.open_event
                 track.open_event = None
                 track.last_closed = now
+
             # Reset the run whether or not an event was open, so a flicker
             # below the threshold does not accumulate towards one.
-            track.first_seen = None
-            track.peak_confidence = None
-            track.peak_metadata = {}
+            track.reset_run()
 
         return opened, closed
 
@@ -284,8 +381,14 @@ class ViolationEngine:
                         threshold=self.thresholds.multiple_person,
                         confidence=None,
                         metadata={"person_count": person_count},
+                        confirm_frames=self.thresholds.object_confirm_frames,
+                        recovery_frames=self.thresholds.object_recovery_frames,
                     )
                 )
+            # Object detections get both gates. They are the noisiest signal
+            # in the system: small objects drop in and out of individual
+            # frames, so a lone hit must not open an event and a lone miss must
+            # not close one.
             if self.detectors.phone:
                 apply(
                     self._update(
@@ -295,6 +398,8 @@ class ViolationEngine:
                         threshold=self.thresholds.object_persistence,
                         confidence=phone_confidence,
                         metadata={"bbox": phone_bbox} if phone_bbox else {},
+                        confirm_frames=self.thresholds.object_confirm_frames,
+                        recovery_frames=self.thresholds.object_recovery_frames,
                     )
                 )
             if self.detectors.book:
@@ -306,10 +411,22 @@ class ViolationEngine:
                         threshold=self.thresholds.object_persistence,
                         confidence=book_confidence,
                         metadata={"bbox": book_bbox} if book_bbox else {},
+                        confirm_frames=self.thresholds.object_confirm_frames,
+                        recovery_frames=self.thresholds.object_recovery_frames,
                     )
                 )
 
         return opened, closed
+
+    def active_events(self) -> list[ViolationEvent]:
+        """
+        Events currently open, including ones inside their recovery window.
+
+        Exposed so the pipeline can offer a long-running violation another
+        evidence frame without this module needing to know that evidence
+        exists.
+        """
+        return [t.open_event for t in self._tracks.values() if t.open_event is not None]
 
     def finalise(self, now: float | None = None) -> list[ViolationEvent]:
         """
@@ -320,11 +437,13 @@ class ViolationEngine:
         """
         now = now if now is not None else time.monotonic()
         closed: list[ViolationEvent] = []
-        for kind, track in self._tracks.items():
+        for track in self._tracks.values():
             if track.open_event is not None:
                 track.open_event.ended_at = now
+                track.open_event.frames = track.present_frames
+                track.open_event.phase = Phase.CLOSED
                 closed.append(track.open_event)
                 track.open_event = None
                 track.last_closed = now
-                track.first_seen = None
+            track.reset_run()
         return closed

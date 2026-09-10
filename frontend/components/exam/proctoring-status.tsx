@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertTriangle, Camera, CheckCircle2, Loader2, WifiOff } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, Loader2, ScanFace, WifiOff } from "lucide-react";
 
 import type {
   AnalysisFrame,
+  CalibrationState,
   ProctoringConnectionState,
   ProctoringViolation,
 } from "@/lib/proctoring-websocket";
@@ -33,6 +34,15 @@ const CONNECTION_COPY: Record<
   unauthorised: { label: "Proctoring unavailable", tone: "bad" },
 };
 
+/** Human names for the objects the detector reports. */
+const OBJECT_COPY: Record<string, string> = {
+  cell_phone: "Phone",
+  book: "Book or notes",
+  laptop: "Laptop",
+  screen: "Second screen",
+  mouse: "Mouse",
+};
+
 const VIOLATION_COPY: Record<string, string> = {
   PHONE_DETECTED: "Phone detected",
   BOOK_DETECTED: "Book or notes detected",
@@ -49,6 +59,7 @@ export function ProctoringStatus({
   detectors,
   videoRef,
   error,
+  calibration,
 }: {
   connection: ProctoringConnectionState;
   analysis: AnalysisFrame | null;
@@ -56,6 +67,7 @@ export function ProctoringStatus({
   detectors: Record<string, boolean>;
   videoRef: React.RefObject<HTMLVideoElement | null>;
   error: string | null;
+  calibration: CalibrationState;
 }) {
   const status = CONNECTION_COPY[connection];
   // Only closed events are stored, so only those are counted here — an open
@@ -66,6 +78,20 @@ export function ProctoringStatus({
   // A detector that could not load must not read as "all clear".
   const faceUnavailable = analysis ? !analysis.face_available : false;
   const objectsUnavailable = analysis ? !analysis.objects_available : false;
+
+  // While the baseline is being measured, head position means nothing yet.
+  // Showing a warning during it would be exactly the false alarm the
+  // calibration exists to prevent.
+  const calibrating = calibration === "PENDING" || calibration === "COLLECTING";
+
+  // Named, not merely counted. "Object detected" tells a student nothing
+  // actionable; "Phone visible" tells them what to put away.
+  const flagged = (analysis?.objects ?? []).filter(
+    (object) => object.label === "cell_phone" || object.label === "book",
+  );
+  const flaggedNames = [
+    ...new Set(flagged.map((object) => OBJECT_COPY[object.label] ?? object.label)),
+  ];
 
   return (
     <aside className="flex h-fit flex-col gap-3 rounded-lg border border-border bg-card p-4 lg:w-56">
@@ -108,7 +134,23 @@ export function ProctoringStatus({
         </p>
       )}
 
-      {latestOpen && (
+      {calibrating && connection === "connected" && (
+        <p className="flex items-start gap-2 rounded-md bg-sky-500/12 px-2.5 py-2 text-xs text-sky-800 dark:text-sky-300">
+          <ScanFace className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span className="text-pretty">
+            Setting up. Look at your screen normally for a few seconds.
+          </span>
+        </p>
+      )}
+
+      {calibration === "FAILED" && (
+        <p className="rounded-md bg-muted px-2.5 py-2 text-[11px] text-muted-foreground text-pretty">
+          Head position could not be measured, so standard limits are in use. Sit facing your
+          screen as usual.
+        </p>
+      )}
+
+      {!calibrating && latestOpen && (
         <p
           role="alert"
           className="flex items-start gap-2 rounded-md bg-amber-500/12 px-2.5 py-2 text-xs text-amber-800 dark:text-amber-300"
@@ -124,7 +166,7 @@ export function ProctoringStatus({
         <Line
           ok={analysis?.face_detected ?? false}
           unavailable={faceUnavailable}
-          okLabel="Face detected"
+          okLabel={calibrating ? "Measuring head position" : "Face detected"}
           badLabel="Face not visible"
           unavailableLabel="Face check unavailable"
         />
@@ -147,10 +189,10 @@ export function ProctoringStatus({
               unavailableLabel="Object check unavailable"
             />
             <Line
-              ok={(analysis?.objects.length ?? 0) === 0}
+              ok={flaggedNames.length === 0}
               unavailable={false}
               okLabel="No prohibited objects"
-              badLabel="Object detected"
+              badLabel={`${flaggedNames.join(", ")} visible`}
               unavailableLabel="Object check unavailable"
             />
           </>

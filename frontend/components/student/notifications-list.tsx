@@ -3,13 +3,57 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BellRing, CheckCheck, Loader2 } from "lucide-react";
+import {
+  BellRing,
+  CheckCheck,
+  CircleCheck,
+  CircleX,
+  Flag,
+  Loader2,
+  MessageSquare,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import type { StudentNotification } from "@/lib/types/student";
 import { cn, formatWhen } from "@/lib/utils";
+
+/**
+ * How each kind reads at a glance.
+ *
+ * A decision on an exam attempt is not the same news as a new test being
+ * published, and a student scanning this list should be able to tell them
+ * apart before reading a word. Kinds without an entry fall back to the plain
+ * unread dot, so a new kind added to the enum degrades rather than crashing.
+ */
+const KIND_STYLES: Partial<
+  Record<
+    StudentNotification["kind"],
+    { icon: typeof BellRing; className: string; label: string }
+  >
+> = {
+  TEST_ACCEPTED: {
+    icon: CircleCheck,
+    className: "text-emerald-600 dark:text-emerald-400",
+    label: "Accepted",
+  },
+  TEST_REJECTED: {
+    icon: CircleX,
+    className: "text-destructive",
+    label: "Rejected",
+  },
+  PROCTORING_REVIEW_COMPLETED: {
+    icon: Flag,
+    className: "text-amber-600 dark:text-amber-400",
+    label: "Under review",
+  },
+  TEACHER_FEEDBACK: {
+    icon: MessageSquare,
+    className: "text-sky-600 dark:text-sky-400",
+    label: "Feedback",
+  },
+};
 
 /**
  * Marking as read is the only write a student has on this table, and it is
@@ -51,7 +95,7 @@ export function NotificationsList({ notifications }: { notifications: StudentNot
       <EmptyState
         icon={BellRing}
         title="No notifications"
-        description="You will be told here when a teacher publishes a test for you, and when a result is ready."
+        description="You will be told here when a teacher publishes a test for you, when a result is ready, and when your attempt has been reviewed."
         variant="block"
       />
     );
@@ -85,13 +129,30 @@ export function NotificationsList({ notifications }: { notifications: StudentNot
         {notifications.map((n) => {
           const body = (
             <div className="flex w-full items-start gap-3 px-4 py-3.5 text-left">
-              <span
-                aria-hidden
-                className={cn(
-                  "mt-1.5 size-2 shrink-0 rounded-full",
-                  n.read_at === null ? "bg-primary" : "bg-muted",
-                )}
-              />
+              {(() => {
+                const style = KIND_STYLES[n.kind];
+                if (!style) {
+                  return (
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "mt-1.5 size-2 shrink-0 rounded-full",
+                        n.read_at === null ? "bg-primary" : "bg-muted",
+                      )}
+                    />
+                  );
+                }
+                const Icon = style.icon;
+                return (
+                  <Icon
+                    aria-hidden
+                    className={cn(
+                      "mt-0.5 size-4 shrink-0",
+                      n.read_at === null ? style.className : "text-muted-foreground",
+                    )}
+                  />
+                );
+              })()}
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span
                   className={cn(

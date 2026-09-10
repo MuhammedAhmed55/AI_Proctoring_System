@@ -109,6 +109,112 @@ export interface AttemptRow {
   book_detections: number;
   multiple_face_detections: number;
   flagged: boolean;
+  /** Added by migration 022. Null until a proctoring report is generated. */
+  risk_score: number | null;
+  looking_away_events: number;
+  face_absent_events: number;
+}
+
+/**
+ * One row of proctoring_reports (migration 022). The narrative a teacher reads,
+ * plus whether a language model wrote it — shown plainly rather than left
+ * ambiguous.
+ */
+export interface ProctoringReportRow {
+  attempt_id: string;
+  risk_score: number;
+  summary: string;
+  body: string;
+  ai_generated: boolean;
+  model: string | null;
+  generated_at: string;
+}
+
+/** One closed violation event. Browser-reported events have no confidence. */
+export interface ProctoringEventRow {
+  kind: string;
+  occurred_at: string;
+  confidence: number | null;
+  duration_seconds: number | null;
+  severity: string | null;
+}
+
+/**
+ * One stored frame, captured at the moment a violation was confirmed.
+ *
+ * `url` is a short-lived signed URL, resolved server-side under the teacher's
+ * own session. The bucket is private and there is no public path to an image
+ * of a student sitting an exam.
+ */
+export interface EvidenceImage {
+  id: string;
+  storage_path: string;
+  captured_at: string;
+  width: number | null;
+  height: number | null;
+  confidence: number | null;
+  /** Null when the signed URL could not be created — shown as such, not hidden. */
+  url: string | null;
+}
+
+/** A proctoring event with whatever evidence was captured during it. */
+export interface EvidenceEvent {
+  event_id: string;
+  kind: string;
+  occurred_at: string;
+  ended_at: string | null;
+  duration_seconds: number | null;
+  confidence: number | null;
+  severity: string | null;
+  metadata: Record<string, unknown> | null;
+  evidence: EvidenceImage[];
+}
+
+/** The examiner's judgement on an attempt (migration 024). */
+export type AttemptDecision = "ACCEPTED" | "REJECTED" | "FLAGGED";
+
+export interface AttemptReview {
+  attempt_id: string;
+  decision: AttemptDecision;
+  comments: string | null;
+  decided_at: string;
+  reviewed_by: string;
+  /** Resolved by teacher_attempt_review(); the reviewer may be an admin. */
+  reviewer_name: string | null;
+}
+
+/**
+ * One exam's cohort, as returned by teacher_exam_analytics(). Averages are
+ * null rather than zero when nothing has been marked — zero would read as
+ * "everyone scored nothing".
+ */
+export interface ExamAnalytics {
+  test: {
+    id: string;
+    title: string;
+    total_marks: number;
+    scheduled_at: string | null;
+    duration_minutes: number | null;
+  };
+  eligible: number;
+  completed: number;
+  in_progress: number;
+  not_started: number;
+  flagged: number;
+  reviewed: number;
+  average_score: number | null;
+  average_risk: number | null;
+  highest_score: number | null;
+  lowest_score: number | null;
+  decisions: { accepted: number; rejected: number; flagged: number };
+  violation_totals: {
+    tab_violations: number;
+    phone_detections: number;
+    book_detections: number;
+    multiple_face_detections: number;
+    looking_away_events: number;
+    face_absent_events: number;
+  };
 }
 
 /** An attempt with the labels the results table shows. */
@@ -160,3 +266,46 @@ export function percentage(score: number | null, total: number | null): number |
   if (score === null || !total) return null;
   return Math.round((score / total) * 100);
 }
+
+/**
+ * The review-priority band for a risk score.
+ *
+ * Kept here rather than in a component because four surfaces show it — the
+ * results table, the analytics page, the attempt review and the PDF — and they
+ * must not disagree about where "medium" starts. The thresholds mirror
+ * app/reports/pdf_report.py::_band.
+ */
+export function riskBand(score: number | null): {
+  label: "None" | "Low" | "Medium" | "High" | "Not scored";
+  className: string;
+} {
+  if (score === null) {
+    return { label: "Not scored", className: "bg-muted text-muted-foreground" };
+  }
+  if (score >= 70) return { label: "High", className: "bg-destructive/12 text-destructive" };
+  if (score >= 35) {
+    return {
+      label: "Medium",
+      className: "bg-amber-500/12 text-amber-700 dark:text-amber-400",
+    };
+  }
+  if (score > 0) {
+    return { label: "Low", className: "bg-sky-500/12 text-sky-700 dark:text-sky-400" };
+  }
+  return {
+    label: "None",
+    className: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+  };
+}
+
+export const DECISION_LABELS: Record<AttemptDecision, string> = {
+  ACCEPTED: "Accepted",
+  REJECTED: "Rejected",
+  FLAGGED: "Flagged",
+};
+
+export const DECISION_STYLES: Record<AttemptDecision, string> = {
+  ACCEPTED: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+  REJECTED: "bg-destructive/12 text-destructive",
+  FLAGGED: "bg-amber-500/12 text-amber-700 dark:text-amber-400",
+};

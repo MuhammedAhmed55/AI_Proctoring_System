@@ -402,6 +402,7 @@ export function ExamRunner({
             detectors={proctoring.detectors}
             videoRef={proctoring.videoRef}
             error={proctoring.error}
+            calibration={proctoring.calibration}
           />
         )}
 

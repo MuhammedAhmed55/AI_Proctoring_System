@@ -46,47 +46,88 @@ except Exception as exc:  # pragma: no cover - import guard
 
 @dataclass(frozen=True)
 class FaceObservation:
-    """What a single frame showed. Every field is an observation, not a verdict."""
+    """
+    What a single frame showed. Every field is a measurement, not a verdict.
+
+    Note what is NOT here any more: `looking_away`. Deciding that requires the
+    student's calibrated neutral and several frames of history, neither of
+    which a single-frame detector has. That decision moved to
+    head_pose.HeadPoseAnalyzer, and removing the field from here is what stops
+    it being made in the wrong place again.
+    """
 
     face_detected: bool
     face_count: int
-    # None when no face was found, or when the pose could not be solved.
-    # Positive yaw = head turned to the viewer's right.
+    # Degrees, in the camera's frame, with no baseline applied.
+    # Positive yaw  = head turned to the viewer's right.
+    # Positive pitch = chin up.
+    # Positive roll = head tilted towards the viewer's right shoulder.
+    # None when no face was found, or the pose could not be solved.
     yaw_degrees: float | None = None
     pitch_degrees: float | None = None
-    # True when the head is outside the configured cone THIS FRAME.
-    looking_away: bool = False
-    direction: str = "unknown"
+    roll_degrees: float | None = None
     # False when the detector could not run at all — which is different from
     # "ran and saw nobody", and must never be treated as an absent face.
     available: bool = True
     error: str | None = None
 
 
-def _euler_from_matrix(matrix: np.ndarray) -> tuple[float | None, float | None]:
+def _euler_from_matrix(
+    matrix: np.ndarray,
+) -> tuple[float | None, float | None, float | None]:
     """
-    Yaw and pitch in degrees from the landmarker's 4x4 transformation matrix.
+    Yaw, pitch and roll in degrees from the landmarker's 4x4 transform.
 
-    Returns (None, None) at gimbal lock rather than guessing — an unknown
-    orientation must not be reported as "looking away".
+    BUG THIS FIXES. The previous implementation used the standard XYZ
+    decomposition but labelled its outputs wrongly, which made the whole
+    looking-away feature measure the wrong thing:
+
+        atan2(-R[2,0], sy)   is rotation about Y  -> YAW, was called "pitch"
+        atan2(R[1,0], R[0,0]) is rotation about Z -> ROLL, was called "yaw"
+        atan2(R[2,1], R[2,2]) is rotation about X -> PITCH, was never computed
+
+    The consequences were exactly what a student would report: tilting your
+    head - which everyone does - produced a large "yaw" and tripped the
+    looking-away threshold, while nodding down at the desk produced a "pitch"
+    of zero and was never detected at all.
+
+    Verified against synthetic rotations in tests/test_head_pose.py rather than
+    reasoned about, because getting this wrong silently is precisely the
+    failure mode being fixed.
+
+    Returns (None, None, None) at gimbal lock rather than guessing: an unknown
+    orientation must never be reported as looking away.
     """
     try:
         rotation = np.asarray(matrix, dtype=np.float64)[:3, :3]
-        sy = float(np.sqrt(rotation[0, 0] ** 2 + rotation[1, 0] ** 2))
+
+        # cos(pitch), from the standard XYZ decomposition. Near zero means the
+        # head is pointing almost straight up or down and yaw/roll are no
+        # longer separable.
+        sy = float(np.sqrt(rotation[2, 1] ** 2 + rotation[2, 2] ** 2))
         if sy < 1e-6:
-            return None, None
+            return None, None, None
 
-        pitch = float(np.degrees(np.arctan2(-rotation[2, 0], sy)))
-        yaw = float(np.degrees(np.arctan2(rotation[1, 0], rotation[0, 0])))
+        pitch = float(np.degrees(np.arctan2(rotation[2, 1], rotation[2, 2])))
+        yaw = float(np.degrees(np.arcsin(np.clip(-rotation[2, 0], -1.0, 1.0))))
+        roll = float(np.degrees(np.arctan2(rotation[1, 0], rotation[0, 0])))
 
-        # Normalise into [-180, 180] so a slight turn reads as a small value
-        # rather than ~350.
-        yaw = (yaw + 180.0) % 360.0 - 180.0
-        pitch = (pitch + 180.0) % 360.0 - 180.0
-        return yaw, pitch
+        # MediaPipe's canonical face looks down -Z, so a head facing the camera
+        # yields a pitch near +/-180 rather than 0. Fold that back so "facing
+        # the camera" is near zero on every axis and the numbers are readable
+        # in logs and event metadata.
+        pitch = _wrap180(pitch - 180.0) if pitch > 90.0 else pitch
+        pitch = _wrap180(pitch + 180.0) if pitch < -90.0 else pitch
+
+        return _wrap180(yaw), _wrap180(pitch), _wrap180(roll)
     except Exception:
         logger.debug("euler extraction failed", exc_info=True)
-        return None, None
+        return None, None, None
+
+
+def _wrap180(angle: float) -> float:
+    """Fold into [-180, 180] so a small turn reads as a small number."""
+    return (angle + 180.0) % 360.0 - 180.0
 
 
 class FaceDetector:
@@ -179,32 +220,20 @@ class FaceDetector:
         if not landmarks:
             return FaceObservation(face_detected=False, face_count=0)
 
-        yaw = pitch = None
+        yaw = pitch = roll = None
         matrices = getattr(result, "facial_transformation_matrixes", None) or []
         if matrices:
-            yaw, pitch = _euler_from_matrix(matrices[0])
+            yaw, pitch, roll = _euler_from_matrix(matrices[0])
 
-        looking_away = False
-        direction = "forward"
-        if yaw is not None and pitch is not None:
-            if abs(yaw) > settings.HEAD_YAW_LIMIT_DEGREES:
-                looking_away = True
-                direction = "right" if yaw > 0 else "left"
-            elif abs(pitch) > settings.HEAD_PITCH_LIMIT_DEGREES:
-                looking_away = True
-                direction = "down" if pitch > 0 else "up"
-        else:
-            # Pose unknown: report the face as present and forward rather than
-            # inventing a direction that could become a violation.
-            direction = "unknown"
-
+        # No threshold is applied here, on purpose. Whether these angles mean
+        # the student is looking away depends on their calibrated neutral and
+        # on how long it has held, and this function knows neither.
         return FaceObservation(
             face_detected=True,
             face_count=len(landmarks),
             yaw_degrees=yaw,
             pitch_degrees=pitch,
-            looking_away=looking_away,
-            direction=direction,
+            roll_degrees=roll,
         )
 
     def close(self) -> None:

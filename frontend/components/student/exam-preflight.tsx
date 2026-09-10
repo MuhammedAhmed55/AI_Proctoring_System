@@ -17,6 +17,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { FormAlert } from "@/components/auth/form-parts";
+import { PROCTORING_VIDEO_CONSTRAINTS } from "@/lib/proctoring-websocket";
 import type { ExamConfig, StudentTest } from "@/lib/types/student";
 import { cn } from "@/lib/utils";
 
@@ -103,7 +104,14 @@ export function ExamPreflight({
         );
         return;
       }
-      const media = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      // Constrained rather than `video: true`: browsers commonly default to
+      // 640x480, which is too little detail for a hand-held phone to be
+      // detectable. `ideal` degrades gracefully on a camera that cannot manage
+      // 720p rather than failing outright.
+      const media = await navigator.mediaDevices.getUserMedia({
+        video: PROCTORING_VIDEO_CONSTRAINTS,
+        audio: false,
+      });
       setStream(media);
       setChecks(buildChecks(media));
       setStage("system");

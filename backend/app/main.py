@@ -7,6 +7,7 @@ from app.api.v1.endpoints import proctoring
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
+from app.core.rate_limit import FixedWindowLimiter, RateLimitMiddleware
 
 configure_logging()
 logger = get_logger(__name__)
@@ -54,6 +55,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Added after CORS so a rejected request still carries CORS headers and the
+# browser reports 429 rather than an opaque network error. Disable with
+# RATE_LIMIT_ENABLED=false when a load balancer already limits upstream.
+if settings.RATE_LIMIT_ENABLED:
+    app.add_middleware(
+        RateLimitMiddleware,
+        limiter=FixedWindowLimiter(
+            settings.RATE_LIMIT_REQUESTS, settings.RATE_LIMIT_WINDOW_SECONDS
+        ),
+    )
 
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
 app.include_router(proctoring.router, tags=["proctoring"])

@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { Section } from "@/components/shared/section";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { RoleCell, StatusPill } from "@/components/admin/status-pill";
+import { UserApprovalActions } from "@/components/admin/user-approval-actions";
 import { createClient } from "@/lib/supabase/server";
 import { adminService } from "@/lib/services/admin.service";
 import { AuthServiceError } from "@/lib/services/auth.service";
@@ -71,6 +72,11 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
           <StatusPill status={profile.status} />
         </div>
       </header>
+
+      {/* The decision sits directly under the identity and above the evidence
+          for it, so an administrator reads the submission and acts without
+          going back to the list to find the row again. */}
+      <UserApprovalActions profile={profile} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Section title="Account" description="Registration and access state">

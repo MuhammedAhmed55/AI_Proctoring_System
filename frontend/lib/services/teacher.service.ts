@@ -5,7 +5,11 @@ import { AuthServiceError } from "@/lib/services/auth.service";
 import {
   effectiveTestStatus,
   percentage,
+  type AttemptDecision,
+  type AttemptReview,
   type EligibleStudent,
+  type EvidenceEvent,
+  type ExamAnalytics,
   type ProctoringSettings,
   type ResultRow,
   type TeachingAssignment,
@@ -62,6 +66,22 @@ function toFriendlyError(message: string): string {
   if (lower.includes("not authorized")) {
     return "You do not have access to that test.";
   }
+  if (lower.includes("attempt not found")) {
+    // Also what a teacher sees when the attempt belongs to another teacher's
+    // test — deliberately indistinguishable.
+    return "That attempt could not be found.";
+  }
+  if (lower.includes("has not been submitted yet")) {
+    return "This attempt is still in progress and cannot be reviewed yet.";
+  }
+  // PostgREST's PGRST202. Almost always a migration that has not been applied
+  // yet, so name the file instead of leaving a dead end.
+  if (lower.includes("could not find the function")) {
+    return (
+      "This feature needs a database update. Run supabase/migrations/" +
+      "024_teacher_review_and_analytics.sql in the Supabase SQL editor."
+    );
+  }
   if (lower.includes("row-level security")) {
     // Almost always a partially applied migration: RLS enabled with no policy
     // attached. Say so, rather than leaving a dead end.
@@ -90,6 +110,16 @@ function unwrap<T>(result: { data: T | null; error: { message: string } | null }
   }
   return result.data;
 }
+
+/**
+ * Where evidence images live, and how long a link to one stays valid.
+ *
+ * Five minutes is enough to load a review page and open a few images, and
+ * short enough that a URL copied out of devtools is useless by the time it is
+ * shared. The bucket itself is private; these are the only way in.
+ */
+const EVIDENCE_BUCKET = "proctoring-evidence";
+const EVIDENCE_URL_TTL_SECONDS = 300;
 
 /** Empty strings from form inputs become NULL, not ''. */
 const blank = (value?: string | null) =>
@@ -553,6 +583,137 @@ export const teacherService = {
         lowest: percentages.length ? Math.min(...percentages) : null,
       },
     };
+  },
+
+  /**
+   * Proctoring events for one attempt, each with its evidence images.
+   *
+   * The signed URLs are minted here, server-side, under the TEACHER'S session
+   * rather than a service key — so the storage policy in migration 026 is what
+   * decides whether they are issued at all. They expire quickly: a link to a
+   * photograph of a named student should not outlive the page it was made for.
+   *
+   * A failure to sign leaves `url` null rather than dropping the row. The
+   * teacher then sees "image unavailable" against a real event, which is the
+   * honest outcome; silently omitting it would imply nothing was captured.
+   */
+  async getAttemptEvidence(
+    supabase: SupabaseClient,
+    attemptId: string,
+  ): Promise<EvidenceEvent[]> {
+    const { data, error } = await teacherRepository.attemptEvidence(supabase, attemptId);
+    if (error) {
+      // Degrades to the rest of the review rather than failing the page: a
+      // teacher can still read the timeline and record a decision.
+      console.error("[teacherService.getAttemptEvidence]", error.message);
+      return [];
+    }
+
+    const events = (data ?? []) as EvidenceEvent[];
+    const paths = events.flatMap((event) => event.evidence.map((i) => i.storage_path));
+    if (paths.length === 0) return events;
+
+    // One batch call for the whole page, not one per image.
+    const signed = new Map<string, string>();
+    try {
+      const { data: urls, error: signError } = await supabase.storage
+        .from(EVIDENCE_BUCKET)
+        .createSignedUrls(paths, EVIDENCE_URL_TTL_SECONDS);
+      if (signError) {
+        console.error("[teacherService.getAttemptEvidence signing]", signError.message);
+      }
+      for (const entry of urls ?? []) {
+        if (entry.path && entry.signedUrl) signed.set(entry.path, entry.signedUrl);
+      }
+    } catch (error) {
+      console.error("[teacherService.getAttemptEvidence signing]", error);
+    }
+
+    return events.map((event) => ({
+      ...event,
+      evidence: event.evidence.map((image) => ({
+        ...image,
+        url: signed.get(image.storage_path) ?? null,
+      })),
+    }));
+  },
+
+  /**
+   * One exam's cohort figures.
+   *
+   * Ownership is checked twice: here, for a clear 404, and again inside the
+   * RPC, which is the check that actually holds — a teacher passing another
+   * teacher's test id gets the same "not found" either way.
+   */
+  async getExamAnalytics(
+    supabase: SupabaseClient,
+    testId: string,
+    teacherId: string,
+  ): Promise<ExamAnalytics> {
+    await assertOwnedTest(supabase, testId, teacherId);
+    const { data, error } = await teacherRepository.examAnalytics(supabase, testId);
+    if (error) {
+      console.error("[teacherService.getExamAnalytics]", error.message);
+      throw new AuthServiceError(toFriendlyError(error.message), 400);
+    }
+    return data as unknown as ExamAnalytics;
+  },
+
+  /**
+   * The examiner's decision on one attempt, or null.
+   *
+   * No ownership check: RLS on attempt_reviews already restricts it to the
+   * owning teacher and admins, so another teacher's decision is simply absent.
+   */
+  async getAttemptReview(
+    supabase: SupabaseClient,
+    attemptId: string,
+  ): Promise<AttemptReview | null> {
+    const { data, error } = await teacherRepository.getAttemptReview(supabase, attemptId);
+    if (error) {
+      console.error("[teacherService.getAttemptReview]", error.message);
+      return null;
+    }
+    return (data ?? null) as AttemptReview | null;
+  },
+
+  /** Decisions for many attempts at once, keyed by attempt id. */
+  async listAttemptReviews(
+    supabase: SupabaseClient,
+    attemptIds: string[],
+  ): Promise<Record<string, AttemptDecision>> {
+    if (attemptIds.length === 0) return {};
+    const { data, error } = await teacherRepository.listAttemptReviews(supabase, attemptIds);
+    if (error) {
+      // A results table without decision badges is still usable, so this
+      // degrades rather than failing the page.
+      console.error("[teacherService.listAttemptReviews]", error.message);
+      return {};
+    }
+    const map: Record<string, AttemptDecision> = {};
+    for (const row of (data ?? []) as { attempt_id: string; decision: AttemptDecision }[]) {
+      map[row.attempt_id] = row.decision;
+    }
+    return map;
+  },
+
+  async recordDecision(
+    supabase: SupabaseClient,
+    attemptId: string,
+    decision: AttemptDecision,
+    comments: string | null,
+  ): Promise<AttemptReview> {
+    const { data, error } = await teacherRepository.recordDecision(
+      supabase,
+      attemptId,
+      decision,
+      comments,
+    );
+    if (error) {
+      console.error("[teacherService.recordDecision]", error.message);
+      throw new AuthServiceError(toFriendlyError(error.message), 400);
+    }
+    return data as unknown as AttemptReview;
   },
 
   /**

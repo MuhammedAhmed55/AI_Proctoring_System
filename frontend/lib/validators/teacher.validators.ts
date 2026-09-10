@@ -72,6 +72,22 @@ export const proctoringSettingsSchema = z.object({
   multipleFaceThreshold: z.coerce.number().int().min(0).max(50).optional(),
 });
 
+/**
+ * An examiner's decision on an attempt.
+ *
+ * Comments are optional but bounded — the column caps them at 4000 characters
+ * and rejecting here gives a field error instead of a database exception.
+ */
+export const attemptDecisionSchema = z.object({
+  decision: z.enum(["ACCEPTED", "REJECTED", "FLAGGED"]),
+  comments: z
+    .string()
+    .trim()
+    .max(4000, "Keep comments under 4000 characters.")
+    .optional()
+    .transform((value) => (value ? value : null)),
+});
+
 export type CreateTestInput = z.infer<typeof createTestSchema>;
 export type UpdateTestInput = z.infer<typeof updateTestSchema>;
 export type QuestionInput = z.infer<typeof questionSchema>;

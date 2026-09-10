@@ -17,6 +17,7 @@ frames, which is itself visible as an absent face.
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
@@ -120,11 +121,7 @@ async def proctoring_socket(websocket: WebSocket, attempt_id: str) -> None:
 
             payload = message.get("bytes")
             if payload is None:
-                text = message.get("text")
-                if text == "ping":
-                    await websocket.send_json({"type": "pong"})
-                # Anything else is ignored rather than trusted. The client has
-                # no vocabulary for reporting violations by design.
+                await _handle_control(websocket, pipeline, message.get("text"))
                 continue
 
             now = time.monotonic()
@@ -167,6 +164,58 @@ async def proctoring_socket(websocket: WebSocket, attempt_id: str) -> None:
             await asyncio.to_thread(
                 supabase_client.set_proctoring_active, attempt_id, False
             )
+
+
+async def _handle_control(
+    websocket: WebSocket, pipeline: ProctoringPipeline, text: str | None
+) -> None:
+    """
+    Handle a text message from the client.
+
+    The client's vocabulary is deliberately tiny: keepalives and calibration.
+    It still has no way to report a violation, suppress one, or influence a
+    threshold - the pipeline is the sole source of truth for what happened, and
+    a modified frontend can at most withhold frames, which is itself visible as
+    an absent face.
+    """
+    if not text:
+        return
+
+    if text == "ping":
+        await websocket.send_json({"type": "pong"})
+        return
+
+    try:
+        command = json.loads(text)
+    except (ValueError, TypeError):
+        return
+    if not isinstance(command, dict):
+        return
+
+    action = command.get("type")
+
+    if action == "calibrate_start":
+        accepted = pipeline.begin_calibration()
+        await websocket.send_json(
+            {
+                "type": "calibration",
+                "data": {
+                    "state": pipeline.calibration_state.value,
+                    "accepted": accepted,
+                    "samples": 0,
+                },
+            }
+        )
+        return
+
+    if action == "calibrate_stop":
+        state = pipeline.end_calibration()
+        await websocket.send_json(
+            {"type": "calibration", "data": {"state": state.value, "accepted": True}}
+        )
+        return
+
+    # Anything else is ignored rather than trusted.
 
 
 async def _close(websocket: WebSocket, code: int, reason: str) -> None:

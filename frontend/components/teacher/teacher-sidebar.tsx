@@ -51,6 +51,9 @@ export function TeacherSidebar({ profile }: { profile: Profile }) {
       brandIcon={GraduationCap}
       groups={GROUPS}
       profile={profile}
+      // The same Account rows, repeated in the footer menu where a
+      // signed-in user reaches for their own profile.
+      accountItems={GROUPS.find((g) => g.label === "Account")?.items ?? []}
     />
   );
 }

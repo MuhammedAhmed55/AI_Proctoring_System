@@ -20,7 +20,16 @@ const ROLE_PREFIXES: Record<string, "ADMIN" | "TEACHER" | "STUDENT"> = {
   "/exam": "STUDENT",
 };
 
-const GATED_PREFIXES = ["/auth", PENDING_PATH, ...Object.keys(ROLE_PREFIXES)];
+// ONBOARDING_PATH belongs here: without it `isGated` is false for /onboarding
+// and this function returns before reaching the rule below that handles it, so
+// a signed-out visitor saw the onboarding form and an already-approved user was
+// never bounced back to their dashboard.
+const GATED_PREFIXES = [
+  "/auth",
+  ONBOARDING_PATH,
+  PENDING_PATH,
+  ...Object.keys(ROLE_PREFIXES),
+];
 
 function matchesPrefix(pathname: string, prefix: string) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);

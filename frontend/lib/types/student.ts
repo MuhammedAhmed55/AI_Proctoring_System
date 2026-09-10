@@ -117,7 +117,17 @@ export interface AttemptState {
 
 export interface StudentNotification {
   id: string;
-  kind: "TEST_PUBLISHED" | "TEST_STARTING_SOON" | "TEST_SUBMITTED" | "RESULT_PUBLISHED" | "SYSTEM";
+  /** Mirrors public.notification_kind (migrations 018 and 025). */
+  kind:
+    | "TEST_PUBLISHED"
+    | "TEST_STARTING_SOON"
+    | "TEST_SUBMITTED"
+    | "RESULT_PUBLISHED"
+    | "TEST_ACCEPTED"
+    | "TEST_REJECTED"
+    | "TEACHER_FEEDBACK"
+    | "PROCTORING_REVIEW_COMPLETED"
+    | "SYSTEM";
   title: string;
   body: string | null;
   link: string | null;

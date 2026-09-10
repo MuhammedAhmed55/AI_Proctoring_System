@@ -74,6 +74,11 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 
 `GEMINI_API_KEY` is optional — see [Reports](#reports).
 
+Rate limiting is on by default (60 requests per minute per client address,
+health exempt). Turn it off with `RATE_LIMIT_ENABLED=false` where a load
+balancer already limits upstream; see `app/core/rate_limit.py` for what it does
+and does not protect against.
+
 Then in `frontend/.env.local`:
 
 ```env
@@ -87,8 +92,23 @@ Run in order, and **run 021 on its own** — Postgres refuses to use a new enum
 label in the transaction that adds it, and the Supabase SQL editor wraps a
 script in one transaction:
 
-1. `021_add_proctoring_event_kinds.sql`
+1. `021_add_proctoring_event_kinds.sql`  ← on its own
 2. `022_ai_proctoring_pipeline.sql`
+3. `023_fix_readonly_attempt_reads.sql`
+4. `024_teacher_review_and_analytics.sql`
+5. `025_add_review_notification_kinds.sql`  ← on its own
+6. `026_proctoring_evidence_and_review_notifications.sql`
+
+024 adds the decision table, per-exam analytics, exam-lifecycle audit entries,
+and the policy that lets a teacher see the names of students they teach. Until
+it is applied, the analytics page reports that the migration is missing and the
+decision tab has nothing to save to.
+
+025 and 026 add evidence capture. 026 creates the private storage bucket and
+its policies, so until both are applied the pipeline logs one warning per
+attempt and the teacher's Evidence tab says no images were stored — which is
+accurate, rather than a failure. 026 also makes a teacher's decision notify the
+student, in the same transaction as the decision itself.
 
 ### 6. Run
 
@@ -165,6 +185,121 @@ face, not a clean exam.
 
 ---
 
+## Detection accuracy
+
+Two defects were reported from real use, and both were real. Neither was a
+tuning problem; each was a specific bug with a specific cause.
+
+### A visible phone was never reported
+
+Three gates, all set as if this were a large-object problem, and a detection
+had to clear all three:
+
+| Gate | Was | Effect |
+|---|---|---|
+| `predict(conf=…)` | 0.50 | discarded every box below 0.50 **inside the model**, before any per-class threshold was consulted |
+| `PHONE_CONFIDENCE_THRESHOLD` | 0.70 | applied on top of that |
+| `imgsz` | unset (640) | a higher-resolution frame was letterboxed straight back down |
+
+And the capture path worked against it too: `getUserMedia({video: true})` lets
+the browser choose, and browsers commonly choose 640×480; frames were then
+capped at 640px and encoded at JPEG quality 0.6, which destroys exactly the
+edge detail a small object is detected by.
+
+Measured on this model, a phone-sized object (32×70 px) scores **0.18** through
+the old path and **0.29** through the new one; a partially occluded object —
+the closest analogue to a phone in a hand — goes from **0.25** to **0.49**.
+Nothing the model produced could reach 0.70, so phone detection was off in
+practice while appearing to be on.
+
+The fix is not simply a lower number. The model floor now sits *below* the
+per-class floors so it can no longer veto them, the capture path sends 960px at
+quality 0.82, and `imgsz` matches. A low floor is safe because **a detection is
+still not a violation**: the object must persist for
+`OBJECT_PERSISTENCE_THRESHOLD` seconds *and* appear in
+`OBJECT_CONFIRMATION_FRAMES` separate frames before an event opens. Confidence
+decides what is worth considering; time decides what counts.
+
+### A student facing the screen was told they were looking away
+
+`_euler_from_matrix` used the standard XYZ decomposition but labelled its
+outputs wrongly:
+
+| Real head motion | Should be | Was reported as |
+|---|---|---|
+| Turn left/right | yaw | **pitch** |
+| Nod up/down | pitch | **0.0 — invisible** |
+| Tilt head (roll) | *ignored* | **yaw** |
+
+So leaning on one hand — a tilt — produced a large "yaw" and crossed the
+looking-away threshold, while reading notes on the desk produced no signal at
+all. `tests/test_head_pose.py` builds rotations about known axes and asserts
+one axis moves while the others stay put, which is the only kind of test that
+catches this.
+
+Three further changes, because the corrected angle alone is still not a usable
+signal:
+
+**Calibration.** A laptop camera sits below eye level, so a student looking
+straight at the screen has a real pitch of −15° to −25°. Measured against zero
+they are permanently borderline. The pipeline now measures each student's own
+neutral over the first few seconds and compares against that. A sample where
+the student kept moving is rejected rather than accepted as a baseline, and a
+neutral more than `CALIBRATION_MAX_OFFSET_DEGREES` off is refused — otherwise
+sitting turned away during calibration would buy a whole exam facing elsewhere.
+Calibration is only accepted within `CALIBRATION_WINDOW_SECONDS` of the socket
+opening, so a modified client cannot re-baseline mid-exam.
+
+**Smoothing.** A median over `HEAD_POSE_SMOOTHING_FRAMES`. A median rejects one
+wild pose solve outright where a mean would only dilute it.
+
+**Hysteresis.** Crossing `HEAD_YAW_LIMIT_DEGREES` starts the condition; it
+clears only on returning inside `HEAD_YAW_RECOVER_DEGREES`. Without the gap, a
+head resting near a single threshold makes the state flap several times a
+second.
+
+Roll is measured but never consulted for looking-away. A tilted head is looking
+at the screen.
+
+---
+
+## Evidence
+
+One frame is kept **when a violation is confirmed** — never one per video
+frame, which at 5fps would be roughly 18,000 images per student per hour and
+would make this a video recorder.
+
+    detection -> confirmation -> ONE image uploaded -> event continues
+                                        |
+                              at most one more every
+                              EVIDENCE_CAPTURE_COOLDOWN_SECONDS,
+                              up to EVIDENCE_MAX_PER_EVENT
+
+Images go to the private `proctoring-evidence` bucket; the database holds
+metadata only. The object key is `<attempt_id>/<KIND>/<uuid>.jpg`, and the
+leading attempt id is load-bearing: the storage policy parses it to decide who
+may read the object.
+
+**The image is uploaded when the event opens; its database row is written when
+the event closes.** It has to be — the `proctoring_events` row it references
+does not exist until then. Between those points the pipeline holds a path and a
+few numbers, never image bytes. `finalise()` closes anything still open when a
+socket drops, so an exam that ends mid-violation still writes the rows and
+leaves no orphaned files.
+
+Every image is traceable to student, test, attempt and event. Browser-reported
+events — a tab switch, leaving fullscreen — have no image, because there is no
+camera frame that shows a tab change; the Evidence tab says so rather than
+showing an unrelated picture.
+
+Reads never go through the backend. The teacher's own session mints a signed
+URL that expires in five minutes, so the storage policy decides whether the
+image is served at all. Students cannot read evidence, for the same reason they
+cannot see their risk score: someone who can see exactly which frames were
+flagged can learn precisely how far they may turn before the system notices.
+
+---
+
 ## Temporal logic
 
 The rule, per condition:
@@ -199,6 +334,22 @@ Three behaviours worth knowing:
   model would close every open event and report a clean exam.
 - **Disabled detectors produce nothing.** A test with phone detection off
   discards phone observations before the engine sees them.
+
+### Confirmation and recovery
+
+Object detection is the noisiest signal in the system, and it needs a gate in
+both directions:
+
+- **`OBJECT_CONFIRMATION_FRAMES`** — a condition must be seen in this many
+  *separate* frames, not merely span the duration threshold. At 2.5 detections
+  a second, one hit followed by a gap and another hit spans two seconds without
+  the object having been reliably present.
+- **`OBJECT_RECOVERY_FRAMES`** — an open event survives this many consecutive
+  missed frames before closing. A phone held steadily still drops out of
+  individual frames; without this, one phone becomes a string of short events.
+
+A closed event's duration is stamped from the last frame that actually saw the
+condition, so the recovery window we spent waiting does not inflate it.
 
 ---
 
@@ -270,13 +421,62 @@ from the same data, under the same framing rules — and stored with
 
 ---
 
+## Review, decisions and the PDF
+
+The pipeline stops at observations. What happens next is a person's job, and
+migration 024 gives that job a place to live.
+
+**`attempt_reviews`** holds one standing decision per attempt — `ACCEPTED`,
+`REJECTED` or `FLAGGED` — with the examiner's comments and who recorded it.
+Writes go only through `teacher_record_decision()`, which re-derives the
+teacher from `auth.uid()`, refuses an attempt on someone else's test, refuses
+one that has not been submitted, and writes an audit-log entry in the same
+transaction. Changing a decision replaces the row; the audit log carries the
+history. Students cannot read the table: a pending review is staff
+deliberation.
+
+**`teacher_exam_analytics(test_id)`** returns one exam's cohort. "Not started"
+is derived from the same section+subject enrolment rule that decides
+eligibility, so the totals cannot drift from who can actually sit the test.
+
+**`teacher_attempt_review(attempt_id)`** returns a decision with the reviewer's
+name resolved — an RPC because the reviewer may be an admin, and widening
+`profiles` far enough to name them would expose every staff record to every
+teacher.
+
+The audit log also now covers the exam lifecycle: `student_start_attempt()` and
+`grade_attempt()` record who started and who submitted, alongside the academic
+CRUD entries that were already there.
+
+### The PDF
+
+`GET /api/v1/reports/attempts/{id}/pdf` renders the printable report with
+reportlab. Two checks, both server-side: the Bearer token must resolve to an
+approved teacher or admin, and a teacher must own the test. A teacher asking
+for a colleague's attempt gets the same 404 as one asking for an id that does
+not exist, so the endpoint cannot be used to discover attempts.
+
+Next.js proxies it at `/api/teacher/attempts/{id}/report`, forwarding the
+teacher's own Supabase access token. The proxy exists because the backend URL
+is server-side only — it performs no authorisation of its own, deliberately, so
+the backend endpoint is not left open to anyone who can reach it.
+
+The document contains the attempt facts, the review-priority band, detection
+counts, the report narrative, the full event timeline, the examiner's decision
+with attribution, and an explicit statement that **no evidence images exist** —
+frames are analysed in memory and discarded. That statement is present rather
+than the section being silently absent: a report with no evidence section reads
+as though none was needed.
+
+---
+
 ## Testing
 
 ```bash
 cd backend && .venv/Scripts/python -m pytest tests/ -q
 ```
 
-48 tests, no camera required. They drive the engine with an explicit clock
+132 tests, no camera required. They drive the engine with an explicit clock
 rather than sleeping, so thresholds and cooldowns are exercised exactly.
 
 The suite covers: one-frame suppression, flicker resets, one-event-per-
@@ -287,7 +487,50 @@ frame rejection, risk weighting and capping, and the report's wording rules.
 
 The report tests assert the output never contains "cheated", "guilty" or
 "misconduct occurred" — that caught a real defect during development, where a
-disclaimer of mine used the word in a negation.
+disclaimer of mine used the word in a negation. The PDF tests re-extract the
+text from the finished document and apply the same rule there, so the wording
+is checked on what a teacher actually receives rather than on the source.
+
+`tests/test_reports_endpoint.py` drives the PDF endpoint through FastAPI with
+the database stubbed, and asserts the authorisation matrix: the owning teacher
+and admins get the document; another teacher, a student, a missing token and a
+forged token do not.
+
+`tests/test_head_pose.py` is the regression suite for the looking-away bug. It
+builds rotations about known axes and asserts that turning moves yaw, nodding
+moves pitch, and tilting moves roll and nothing else — the property the old
+decomposition violated. It also covers calibration rejection, median smoothing
+and hysteresis.
+
+`tests/test_evidence.py` covers the restraint: one image at confirmation, a
+cooldown before a second, caps per event and per attempt, and that a failed
+upload or a failed metadata write costs a picture rather than the exam.
+
+---
+
+## Debugging a detection
+
+Set `PROCTORING_DEBUG=true` and restart the backend. Every frame then logs:
+
+```text
+HEAD_POSE raw_yaw=2.1 raw_pitch=-21.4 neutral_yaw=1.8 neutral_pitch=-20.9
+          yaw=0.3 pitch=-0.5 gate_yaw=32.0 gate_pitch=28.0
+          calibration=READY looking_away=False
+
+OBJECT_DETECTION frame=960x540 imgsz=960 model_floor=0.15
+          raw=[('person', 0.91), ('cell phone', 0.24), ('remote', 0.19)]
+          reported=[('person', 0.91)] persons=1
+```
+
+`raw` is everything the model saw **including detections below the reporting
+floor**, which is what answers the question that matters when a phone is
+missed: was it not seen, or seen weakly and filtered out? A `cell phone` at
+0.24 against a floor of 0.28 is a threshold to lower; nothing in `raw` at all
+is a resolution or lighting problem.
+
+The same payload is attached to each analysis frame sent to the browser, so it
+is visible in devtools. It is omitted entirely when the flag is off — a student
+who can see the detector's confidences can learn its limits.
 
 ### Without a camera
 
@@ -384,3 +627,19 @@ from the *browser*, and over `wss://` in production.
 - **One frontend, one attempt.** Two tabs on the same attempt would open two
   sockets and double-count. The exam UI does not offer this, but it is not
   currently prevented server-side.
+- **Evidence is moments, not a recording.** One frame is kept when a violation
+  is confirmed, so an image shows what the camera saw at that instant and
+  nothing either side of it. A phone in shot may not have been used. The
+  Evidence tab says this on the page.
+- **Head pose is not gaze.** The signal is where the head points, not where the
+  eyes look. Glancing at the corner of the screen or down at the keyboard is
+  deliberately not detected: making it so would flag ordinary behaviour, and a
+  proctoring system that cries wolf is worse than one that misses something.
+- **Calibration can fail.** A student who never holds still produces no usable
+  baseline. The system then falls back to absolute angles and reports
+  `FAILED`, which the student sees as a note that standard limits are in use.
+- **Rate limiting is per process.** The limiter holds its counters in memory,
+  so with several uvicorn workers the effective limit is the configured one
+  multiplied by the worker count, and it offers nothing against a distributed
+  attacker. It exists to stop one misbehaving caller exhausting the Gemini
+  quota; a real limiter belongs at the edge.

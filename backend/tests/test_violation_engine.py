@@ -50,6 +50,23 @@ def engine() -> ViolationEngine:
     return ViolationEngine(thresholds=THRESHOLDS, detectors=EnabledDetectors())
 
 
+# Object conditions tolerate this many consecutive missed frames before the
+# event closes. Named here so the tests read as intent rather than arithmetic.
+RECOVERY = THRESHOLDS.object_recovery_frames
+
+
+def clear_object(engine: ViolationEngine, start: float, step: float = 0.2, frames: int = 0):
+    """
+    Drive enough object-free frames to take the condition past its recovery
+    window, and return the (opened, closed) of the frame that finally closes it.
+    """
+    frames = frames or RECOVERY + 1
+    result = ([], [])
+    for i in range(frames):
+        result = observe(engine, start + i * step)
+    return result
+
+
 class TestNoEventBeforeThreshold:
     def test_single_frame_does_not_create_an_event(self):
         """The whole point: one noisy frame must never reach the database."""
@@ -68,19 +85,37 @@ class TestNoEventBeforeThreshold:
         assert opened == []
         assert closed == []
 
-    def test_flicker_does_not_accumulate_towards_the_threshold(self):
+    def test_a_sparse_detection_does_not_reach_the_threshold(self):
         """
-        A detector that drops out for one frame restarts the clock. Otherwise
-        an object at the edge of detection would eventually trip the threshold
-        despite never actually persisting.
+        Time alone is not enough. An object seen twice, far apart, spans the
+        duration threshold without ever having been reliably present, so the
+        confirmation-frame gate refuses it.
+
+        This replaces an older rule that restarted the clock on any single
+        missed frame. That rule was too strict in the other direction: a phone
+        held steadily still drops out of individual frames, and resetting on
+        each dropout is part of why a visible phone was never reported.
+        """
+        e = engine()
+        opened, _ = observe(e, 0.0, phone_confidence=0.9)
+        assert opened == []
+        # Long gap, well past the recovery window, so the run is abandoned.
+        clear_object(e, 0.2, frames=RECOVERY + 2)
+        opened, _ = observe(e, 2.0, phone_confidence=0.9)
+        assert opened == [], "two sightings minutes apart are not a persistent object"
+
+    def test_a_brief_detection_dropout_does_not_restart_the_clock(self):
+        """
+        The recovery window, from the other side. A phone visible throughout
+        but missed by one frame is still one continuously present phone.
         """
         e = engine()
         for t in (0.0, 0.4, 0.8):
             observe(e, t, phone_confidence=0.9)
-        observe(e, 1.0)  # one clean frame resets it
-        for t in (1.2, 1.6):
-            opened, _ = observe(e, t, phone_confidence=0.9)
-            assert opened == []
+        observe(e, 1.0)  # one missed frame - inside the recovery window
+        opened, _ = observe(e, 1.2, phone_confidence=0.9)
+        assert len(opened) == 1
+        assert opened[0].kind is EventKind.PHONE_DETECTED
 
 
 class TestOneEventPerOccurrence:
@@ -100,13 +135,30 @@ class TestOneEventPerOccurrence:
         e = engine()
         for i in range(21):  # phone present 0.0 .. 4.0
             observe(e, i * 0.2, phone_confidence=0.9)
-        opened, closed = observe(e, 4.2)  # phone gone
+        opened, closed = clear_object(e, 4.2)
 
         assert opened == []
         assert len(closed) == 1
-        # Duration is measured from when the condition STARTED, not from when
-        # the event opened, so it reflects what actually happened.
-        assert closed[0].duration == pytest.approx(4.2, abs=0.01)
+        # Measured from when the condition STARTED to when it was LAST SEEN,
+        # so it reflects what actually happened. The recovery window we spent
+        # waiting to be sure is deliberately not counted as part of it.
+        assert closed[0].duration == pytest.approx(4.0, abs=0.01)
+
+    def test_a_dropout_inside_the_window_does_not_split_the_event(self):
+        """One phone, briefly missed, is one event - not two short ones."""
+        e = engine()
+        for i in range(11):  # 0.0 .. 2.0, opens along the way
+            observe(e, i * 0.2, phone_confidence=0.9)
+        observe(e, 2.2)  # missed
+        observe(e, 2.4)  # missed
+        opened, closed = observe(e, 2.6, phone_confidence=0.9)
+        assert opened == [] and closed == []
+
+        for i in range(5):
+            observe(e, 2.8 + i * 0.2, phone_confidence=0.9)
+        _, closed = clear_object(e, 3.8)
+        assert len(closed) == 1
+        assert closed[0].duration == pytest.approx(3.6, abs=0.01)
 
     def test_event_reports_peak_confidence_not_first(self):
         """The clearest sighting is the useful one for a teacher."""
@@ -115,8 +167,19 @@ class TestOneEventPerOccurrence:
         observe(e, 0.5, phone_confidence=0.97)
         observe(e, 1.0, phone_confidence=0.80)
         observe(e, 1.5, phone_confidence=0.80)
-        _, closed = observe(e, 2.0)
+        _, closed = clear_object(e, 2.0)
         assert closed[0].confidence == pytest.approx(0.97)
+
+    def test_event_counts_the_frames_that_saw_it(self):
+        """
+        "Seen in 12 frames" and "seen in 3" are very different for a teacher
+        weighing a marginal detection, so the count is recorded.
+        """
+        e = engine()
+        for i in range(11):
+            observe(e, i * 0.2, phone_confidence=0.9)
+        _, closed = clear_object(e, 2.2)
+        assert closed[0].frames == 11
 
 
 class TestCooldown:
@@ -128,7 +191,7 @@ class TestCooldown:
         e = engine()
         for i in range(11):
             observe(e, i * 0.2, phone_confidence=0.9)
-        _, closed = observe(e, 2.2)
+        _, closed = clear_object(e, 2.2)
         assert len(closed) == 1
 
         # Reappears 3s later — inside the 8s cooldown.
@@ -142,11 +205,11 @@ class TestCooldown:
         e = engine()
         for i in range(11):
             observe(e, i * 0.2, phone_confidence=0.9)
-        observe(e, 2.2)  # closes at t=2.2
+        clear_object(e, 2.2)
 
         opened_total = []
         for i in range(11):
-            opened, _ = observe(e, 12.0 + i * 0.2, phone_confidence=0.9)
+            opened, _ = observe(e, 14.0 + i * 0.2, phone_confidence=0.9)
             opened_total.extend(opened)
         assert len(opened_total) == 1
 

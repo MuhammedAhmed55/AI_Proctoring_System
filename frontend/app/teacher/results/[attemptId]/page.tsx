@@ -1,20 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, BarChart3 } from "lucide-react";
 
 import { PageHeader } from "@/components/shared/page-header";
+import { AttemptReview } from "@/components/teacher/attempt-review";
+import { DownloadReportButton } from "@/components/teacher/download-report-button";
 import { AttemptStatusBadge } from "@/components/teacher/test-status-badge";
-import {
-  ProctoringReport,
-  type ProctoringEventRow,
-  type ProctoringReportRow,
-} from "@/components/teacher/proctoring-report";
+import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/services/session.service";
 import { teacherService } from "@/lib/services/teacher.service";
-import { percentage } from "@/lib/types/teacher";
-import { formatDateTime } from "@/lib/utils";
+import {
+  percentage,
+  type ProctoringEventRow,
+  type ProctoringReportRow,
+} from "@/lib/types/teacher";
 
 export const metadata: Metadata = { title: "Attempt — ProctorAI Teacher" };
 
@@ -33,7 +34,12 @@ export default async function TeacherAttemptPage({
   const attempt = results.find((row) => row.id === attemptId);
   if (!attempt) notFound();
 
-  const { report, events } = await teacherService.getProctoringReport(supabase, attemptId);
+  const [{ report, events }, review, evidence] = await Promise.all([
+    teacherService.getProctoringReport(supabase, attemptId),
+    teacherService.getAttemptReview(supabase, attemptId),
+    teacherService.getAttemptEvidence(supabase, attemptId),
+  ]);
+
   const pct = percentage(attempt.score, attempt.total_marks);
 
   return (
@@ -50,35 +56,36 @@ export default async function TeacherAttemptPage({
         title={attempt.student?.full_name ?? attempt.student?.email ?? "Attempt"}
         description={`${attempt.test?.title ?? "—"} · ${attempt.test?.subject?.code ?? "—"} · Section ${attempt.test?.section?.name ?? "—"}`}
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <AttemptStatusBadge status={attempt.status} />
             <span className="text-sm font-semibold tabular-nums">
               {attempt.score ?? "—"} / {attempt.total_marks ?? "—"}
               {pct !== null && ` (${pct}%)`}
             </span>
+            {attempt.test?.id && (
+              <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={<Link href={`/teacher/tests/${attempt.test.id}/analytics`} />}
+              >
+                <BarChart3 className="size-4" aria-hidden />
+                Exam analytics
+              </Button>
+            )}
+            <DownloadReportButton attemptId={attemptId} />
           </div>
         }
       />
 
-      <dl className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3">
-        <Fact label="Started" value={formatDateTime(attempt.started_at)} />
-        <Fact label="Submitted" value={formatDateTime(attempt.submitted_at)} />
-        <Fact label="Recorded events" value={String(events.length)} />
-      </dl>
-
-      <ProctoringReport
+      <AttemptReview
+        attempt={attempt}
         report={report as ProctoringReportRow | null}
         events={events as ProctoringEventRow[]}
+        evidence={evidence}
+        review={review}
+        reviewerName={review?.reviewer_name ?? null}
       />
     </>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-1 bg-card p-4">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium">{value}</dd>
-    </div>
   );
 }

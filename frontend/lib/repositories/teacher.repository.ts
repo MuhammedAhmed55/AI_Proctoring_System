@@ -243,4 +243,54 @@ export const teacherRepository = {
       .eq("test.teacher_id", teacherId)
       .order("submitted_at", { ascending: false, nullsFirst: false });
   },
+
+  /**
+   * The per-exam cohort figures. An RPC because "not started" needs the
+   * eligible roster, which is derived from two enrollment tables the teacher
+   * cannot read directly.
+   */
+  async examAnalytics(supabase: SupabaseClient, testId: string) {
+    return supabase.rpc("teacher_exam_analytics", { p_test_id: testId });
+  },
+
+  /**
+   * Events with their evidence, in one read. An RPC so the images arrive
+   * already grouped by event instead of the page issuing a query per event.
+   */
+  async attemptEvidence(supabase: SupabaseClient, attemptId: string) {
+    return supabase.rpc("teacher_attempt_evidence", { p_attempt_id: attemptId });
+  },
+
+  /**
+   * An RPC, not a table read: it resolves the reviewer's name, which no policy
+   * lets a teacher look up from profiles.
+   */
+  async getAttemptReview(supabase: SupabaseClient, attemptId: string) {
+    return supabase.rpc("teacher_attempt_review", { p_attempt_id: attemptId });
+  },
+
+  /** Reviews for a whole test, so the results table can show decision status. */
+  async listAttemptReviews(supabase: SupabaseClient, attemptIds: string[]) {
+    return supabase
+      .from("attempt_reviews")
+      .select("attempt_id, decision, decided_at")
+      .in("attempt_id", attemptIds);
+  },
+
+  /**
+   * Writes go through the RPC, not the table: it re-derives ownership from
+   * auth.uid() and writes the audit entry in the same transaction.
+   */
+  async recordDecision(
+    supabase: SupabaseClient,
+    attemptId: string,
+    decision: string,
+    comments: string | null,
+  ) {
+    return supabase.rpc("teacher_record_decision", {
+      p_attempt_id: attemptId,
+      p_decision: decision,
+      p_comments: comments,
+    });
+  },
 };

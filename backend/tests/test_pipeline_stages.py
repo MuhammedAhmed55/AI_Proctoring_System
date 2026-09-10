@@ -95,9 +95,14 @@ class TestFaceDetector:
             assert observation.available is True
             assert observation.face_detected is False
             assert observation.face_count == 0
-            # No face means no orientation to report — it must not default to
-            # "looking away".
-            assert observation.looking_away is False
+            # No face means no orientation to report. The detector no longer
+            # carries a looking_away verdict at all - that decision needs the
+            # calibrated neutral and several frames of history, and lives in
+            # HeadPoseAnalyzer. See test_head_pose.py for the guarantee that an
+            # absent face never becomes a looking-away state.
+            assert observation.yaw_degrees is None
+            assert observation.pitch_degrees is None
+            assert not hasattr(observation, "looking_away")
         finally:
             detector.close()
 
