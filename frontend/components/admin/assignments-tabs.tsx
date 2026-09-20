@@ -1,17 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, ClipboardList, Layers } from "lucide-react";
+import { Layers } from "lucide-react";
 
+import { EnrollmentRoster } from "@/components/admin/enrollment-roster";
+import { TeachingGrid } from "@/components/admin/teaching-grid";
 import { ResourceManager } from "@/components/admin/resource-manager";
 import { SegmentedTabPanel, SegmentedTabs } from "@/components/shared/segmented-tabs";
 import type {
   AcademicSession,
+  EnrollmentHealth,
+  EnrollmentRosterRow,
   Program,
   Section,
   SectionEnrollment,
   Semester,
-  Subject,
   SubjectEnrollment,
   TeacherAssignment,
 } from "@/lib/types/admin";
@@ -21,43 +24,44 @@ interface Props {
   teacherAssignments: TeacherAssignment[];
   sectionEnrollments: SectionEnrollment[];
   subjectEnrollments: SubjectEnrollment[];
-  subjects: Subject[];
+  roster: EnrollmentRosterRow[];
+  health: EnrollmentHealth;
   sections: Section[];
   semesters: Semester[];
   programs: Program[];
   sessions: AcademicSession[];
   teachers: Profile[];
   students: Profile[];
+  /** Which tab to open on, so the dashboard can link straight to the roster. */
+  defaultTab?: "teaching" | "sections" | "subjects";
 }
 
 export function AssignmentsTabs({
   teacherAssignments,
   sectionEnrollments,
   subjectEnrollments,
-  subjects,
+  roster,
+  health,
   sections,
   semesters,
   programs,
   sessions,
   teachers,
   students,
+  defaultTab = "teaching",
 }: Props) {
   const TABS = [
     { id: "teaching", label: "Teaching", count: teacherAssignments.length },
     { id: "sections", label: "Section enrollment", count: sectionEnrollments.length },
-    { id: "subjects", label: "Subject enrollment", count: subjectEnrollments.length },
+    { id: "subjects", label: "Enrollment roster", count: subjectEnrollments.length },
   ] as const;
 
   type TabId = (typeof TABS)[number]["id"];
-  const [tab, setTab] = useState<TabId>("teaching");
+  const [tab, setTab] = useState<TabId>(defaultTab);
 
   const personLabel = (list: Profile[], id: string) => {
     const p = list.find((u) => u.id === id);
     return p ? (p.full_name ?? p.email) : "—";
-  };
-  const subjectLabel = (id: string) => {
-    const s = subjects.find((x) => x.id === id);
-    return s ? `${s.title} (${s.code})` : "—";
   };
   const sectionLabel = (id: string) => {
     const sec = sections.find((x) => x.id === id);
@@ -68,9 +72,7 @@ export function AssignmentsTabs({
     return `${prog?.code ?? "—"} · ${sess?.name ?? "—"} · Sem ${sem?.number ?? "—"} · ${sec.name}`;
   };
 
-  const teacherOptions = teachers.map((t) => ({ value: t.id, label: t.full_name ?? t.email }));
   const studentOptions = students.map((s) => ({ value: s.id, label: s.full_name ?? s.email }));
-  const subjectOptions = subjects.map((s) => ({ value: s.id, label: `${s.title} (${s.code})` }));
   const sectionOptions = sections.map((s) => ({ value: s.id, label: sectionLabel(s.id) }));
 
   return (
@@ -79,63 +81,12 @@ export function AssignmentsTabs({
 
       {tab === "teaching" && (
         <SegmentedTabPanel id="teaching">
-          <ResourceManager
-            slug="teacher-assignments"
-            singular="Assignment"
-            editable={false}
-            rows={teacherAssignments}
-            emptyIcon={ClipboardList}
-            describeRow={(r) =>
-              `${personLabel(teachers, r.teacher_id)} — ${subjectLabel(r.subject_id)}`
-            }
-            columns={[
-              {
-                key: "teacher",
-                header: "Teacher",
-                cell: (r) => (
-                  <span className="font-medium">{personLabel(teachers, r.teacher_id)}</span>
-                ),
-              },
-              {
-                key: "subject",
-                header: "Subject",
-                cell: (r) => <Muted>{subjectLabel(r.subject_id)}</Muted>,
-              },
-              {
-                key: "section",
-                header: "Section",
-                hideOnMobile: true,
-                cell: (r) => <Muted>{sectionLabel(r.section_id)}</Muted>,
-              },
-            ]}
-            fields={[
-              {
-                name: "teacher_id",
-                label: "Teacher",
-                type: "select",
-                required: true,
-                options: teacherOptions,
-                emptyHint: "Approve a teacher account first.",
-              },
-              {
-                name: "subject_id",
-                label: "Subject",
-                type: "select",
-                required: true,
-                options: subjectOptions,
-                emptyHint: "Create a subject first.",
-              },
-              {
-                name: "section_id",
-                label: "Section",
-                type: "select",
-                required: true,
-                options: sectionOptions,
-                emptyHint: "Create a section first.",
-              },
-            ]}
-            emptyTitle="No teaching assignments yet"
-            emptyDescription="Assign a teacher to a subject and section to get started."
+          <TeachingGrid
+            programs={programs}
+            sessions={sessions}
+            semesters={semesters}
+            sections={sections}
+            teachers={teachers}
           />
         </SegmentedTabPanel>
       )}
@@ -144,8 +95,17 @@ export function AssignmentsTabs({
         <SegmentedTabPanel id="sections">
           <ResourceManager
             slug="section-enrollments"
-            singular="Enrollment"
+            singular="Placement"
             editable={false}
+            // Creating goes through admin_place_student(), which also enrols
+            // the student in the section's core subjects. A plain insert here
+            // used to leave them in a section studying nothing — and because
+            // eligibility needs both, they silently saw no exams.
+            createUrl="/api/admin/placements"
+            toCreatePayload={(values) => ({
+              studentId: values.student_id,
+              sectionId: values.section_id,
+            })}
             rows={sectionEnrollments}
             emptyIcon={Layers}
             describeRow={(r) =>
@@ -183,60 +143,18 @@ export function AssignmentsTabs({
                 emptyHint: "Create a section first.",
               },
             ]}
-            emptyTitle="No section enrollments yet"
-            emptyDescription="Place an approved student into a class section."
+            emptyTitle="No placements yet"
+            emptyDescription="Place an approved student into a section — their core subjects follow automatically."
           />
         </SegmentedTabPanel>
       )}
 
       {tab === "subjects" && (
         <SegmentedTabPanel id="subjects">
-          <ResourceManager
-            slug="subject-enrollments"
-            singular="Enrollment"
-            editable={false}
-            rows={subjectEnrollments}
-            emptyIcon={BookOpen}
-            describeRow={(r) =>
-              `${personLabel(students, r.student_id)} — ${subjectLabel(r.subject_id)}`
-            }
-            columns={[
-              {
-                key: "student",
-                header: "Student",
-                cell: (r) => (
-                  <span className="font-medium">{personLabel(students, r.student_id)}</span>
-                ),
-              },
-              {
-                key: "subject",
-                header: "Subject",
-                cell: (r) => <Muted>{subjectLabel(r.subject_id)}</Muted>,
-              },
-            ]}
-            fields={[
-              {
-                name: "student_id",
-                label: "Student",
-                type: "select",
-                required: true,
-                options: studentOptions,
-                emptyHint: "Approve a student account first.",
-              },
-              {
-                name: "subject_id",
-                label: "Subject",
-                type: "select",
-                required: true,
-                options: subjectOptions,
-                emptyHint: "Create a subject first.",
-              },
-            ]}
-            emptyTitle="No subject enrollments yet"
-            emptyDescription="Enroll an approved student into a subject."
-          />
+          <EnrollmentRoster rows={roster} health={health} />
         </SegmentedTabPanel>
       )}
+
     </div>
   );
 }

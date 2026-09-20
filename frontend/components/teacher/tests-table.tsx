@@ -15,12 +15,20 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { DataTable, type Column } from "@/components/shared/data-table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { SegmentedTabPanel, SegmentedTabs } from "@/components/shared/segmented-tabs";
 import { TestStatusBadge } from "@/components/teacher/test-status-badge";
 import {
   effectiveTestStatus,
   type EffectiveTestStatus,
+  type TeachingAssignment,
   type TestWithContext,
 } from "@/lib/types/teacher";
 import { formatDateTime } from "@/lib/utils";
@@ -34,11 +42,30 @@ const TAB_STATUS: Record<Exclude<TabId, "all">, EffectiveTestStatus> = {
   drafts: "DRAFT",
 };
 
-export function TestsTable({ tests }: { tests: TestWithContext[] }) {
+/** Sentinel for "no filter" — Base UI Select treats "" as no selection. */
+const ALL = "__all__";
+
+export function TestsTable({
+  tests,
+  assignments = [],
+}: {
+  tests: TestWithContext[];
+  /**
+   * The caller's own teaching slots, used to build the filter options.
+   *
+   * Sourced from assignments rather than from the tests themselves so a
+   * subject they hold but have not set work for is still selectable — and so
+   * the lists can only ever contain classes this teacher actually teaches.
+   * Both arrive already scoped to them by RLS.
+   */
+  assignments?: TeachingAssignment[];
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [tab, setTab] = useState<TabId>("all");
   const [search, setSearch] = useState("");
+  const [subjectCode, setSubjectCode] = useState(ALL);
+  const [sectionName, setSectionName] = useState(ALL);
   const [pendingDelete, setPendingDelete] = useState<TestWithContext | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -67,10 +94,34 @@ export function TestsTable({ tests }: { tests: TestWithContext[] }) {
     return tally;
   }, [tests, statuses]);
 
+  /**
+   * Filter options, union of what they are assigned and what their tests
+   * reference — a test inherited from a previous teacher is covered by the
+   * assignment they now hold, but taking the union means a stale row can never
+   * become unreachable.
+   */
+  const subjectOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const a of assignments) seen.set(a.subject_code, `${a.subject_code} · ${a.subject_title}`);
+    for (const t of tests) {
+      if (t.subject?.code) seen.set(t.subject.code, `${t.subject.code} · ${t.subject.title ?? ""}`);
+    }
+    return [...seen].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [assignments, tests]);
+
+  const sectionOptions = useMemo(() => {
+    const seen = new Set<string>();
+    for (const a of assignments) if (a.section_name) seen.add(a.section_name);
+    for (const t of tests) if (t.section?.name) seen.add(t.section.name);
+    return [...seen].sort((a, b) => a.localeCompare(b));
+  }, [assignments, tests]);
+
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
     return tests.filter((test) => {
       if (tab !== "all" && statuses.get(test.id) !== TAB_STATUS[tab]) return false;
+      if (subjectCode !== ALL && test.subject?.code !== subjectCode) return false;
+      if (sectionName !== ALL && test.section?.name !== sectionName) return false;
       if (!term) return true;
       return (
         test.title.toLowerCase().includes(term) ||
@@ -79,7 +130,7 @@ export function TestsTable({ tests }: { tests: TestWithContext[] }) {
         (test.section?.name ?? "").toLowerCase().includes(term)
       );
     });
-  }, [tests, tab, search, statuses]);
+  }, [tests, tab, search, statuses, subjectCode, sectionName]);
 
   async function act(url: string, method: string, testId: string, successMessage: string) {
     setBusyId(testId);
@@ -288,6 +339,28 @@ export function TestsTable({ tests }: { tests: TestWithContext[] }) {
           rows={rows}
           rowKey={(row) => row.id}
           loading={isPending}
+          filters={
+            <div className="flex flex-wrap items-center gap-2">
+              <FilterSelect
+                label="Subject"
+                value={subjectCode}
+                onChange={setSubjectCode}
+                options={[
+                  { value: ALL, label: "All subjects" },
+                  ...subjectOptions.map(([code, label]) => ({ value: code, label })),
+                ]}
+              />
+              <FilterSelect
+                label="Section"
+                value={sectionName}
+                onChange={setSectionName}
+                options={[
+                  { value: ALL, label: "All sections" },
+                  ...sectionOptions.map((name) => ({ value: name, label: `Section ${name}` })),
+                ]}
+              />
+            </div>
+          }
           search={search}
           onSearchChange={setSearch}
           searchPlaceholder="Search tests..."
@@ -321,5 +394,56 @@ export function TestsTable({ tests }: { tests: TestWithContext[] }) {
         }}
       />
     </div>
+  );
+}
+
+/**
+ * A compact labelled select for the table toolbar.
+ *
+ * Its own component rather than SelectField because that one stacks a label
+ * above a full-width control, which is right in a form and wrong in a row of
+ * toolbar filters.
+ */
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+}) {
+  return (
+    <Select
+      items={options}
+      value={value}
+      onValueChange={(next) => onChange((next as string | null) ?? ALL)}
+    >
+      <SelectTrigger
+        aria-label={label}
+        size="sm"
+        className="h-8 w-44 data-[size=sm]:h-8"
+        disabled={options.length <= 1}
+      >
+        <SelectValue placeholder={label} />
+      </SelectTrigger>
+      {/* The base popup is pinned to the trigger width and hides overflow, so
+          a long subject label was cut off mid-word. Size it to its content
+          instead: never narrower than the trigger it hangs off, never wider
+          than the viewport it has to fit inside. */}
+      <SelectContent
+        align="start"
+        alignItemWithTrigger={false}
+        className="max-h-64 w-auto min-w-(--anchor-width) max-w-[min(22rem,calc(100vw-2rem))]"
+      >
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

@@ -5,6 +5,7 @@ import { GraduationCap, Pencil, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { OnboardingValues, StepId } from "@/components/onboarding/onboarding-steps";
 import type { RequestedRole } from "@/lib/types/auth";
+import type { OnboardingSection } from "@/lib/types/onboarding";
 
 /**
  * The last screen before submitting.
@@ -79,12 +80,22 @@ export function ReviewStep({
   role,
   values,
   onEditStep,
+  sections,
+  departments,
 }: {
   role: RequestedRole;
   values: OnboardingValues;
   onEditStep: (step: StepId) => void;
+  sections: OnboardingSection[];
+  departments: { id: string; name: string }[];
 }) {
   const isStudent = role === "STUDENT";
+
+  // The stored value is a section id. Resolving it back to its full academic
+  // path is what makes this screen reviewable — "a2f3-..." tells nobody
+  // anything.
+  const section = sections.find((s) => s.section_id === values.sectionId) ?? null;
+  const department = departments.find((d) => d.id === values.departmentId) ?? null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -113,11 +124,20 @@ export function ReviewStep({
           onEdit={() => onEditStep("academic")}
           rows={[
             { label: "Student ID", value: values.studentId },
-            { label: "Department", value: values.department },
-            { label: "Program", value: values.program },
-            { label: "Academic session", value: values.academicSession },
-            { label: "Semester", value: values.semester },
-            { label: "Section", value: values.section },
+            { label: "Department", value: section?.department_name ?? "" },
+            {
+              label: "Programme",
+              value: section ? `${section.program_name} (${section.program_code})` : "",
+            },
+            { label: "Academic session", value: section?.academic_session_name ?? "" },
+            { label: "Semester", value: section ? String(section.semester_number) : "" },
+            { label: "Section", value: section?.section_name ?? "" },
+            {
+              label: "Subjects",
+              value: section
+                ? `${section.subject_count} enrolled on approval`
+                : "",
+            },
           ]}
         />
       ) : (
@@ -127,7 +147,7 @@ export function ReviewStep({
           onEdit={() => onEditStep("teaching")}
           rows={[
             { label: "Employee ID", value: values.employeeId },
-            { label: "Department", value: values.department },
+            { label: "Department", value: department?.name ?? values.department },
             { label: "Qualification", value: values.qualification },
           ]}
         />

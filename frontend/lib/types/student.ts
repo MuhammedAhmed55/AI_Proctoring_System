@@ -25,7 +25,14 @@ export interface StudentTest {
   attempt_score: number | null;
 }
 
-/** One row of student_list_subjects(): a subject paired with the section it is taught to. */
+/**
+ * One row of student_list_subjects(): one enrolled subject, paired with the
+ * section whose curriculum holds it.
+ *
+ * `teacher_name` is "Not assigned" when no teacher has been assigned to that
+ * subject for that section yet. The subject still appears — it is a real
+ * enrolment, and migration 030 stopped hiding those.
+ */
 export interface StudentSubject {
   subject_id: string;
   subject_code: string;

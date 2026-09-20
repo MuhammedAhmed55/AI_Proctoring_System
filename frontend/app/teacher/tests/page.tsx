@@ -54,7 +54,7 @@ export default async function TeacherTestsPage() {
           variant="block"
         />
       ) : (
-        <TestsTable tests={tests} />
+        <TestsTable tests={tests} assignments={assignments} />
       )}
     </>
   );

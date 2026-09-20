@@ -15,8 +15,12 @@ interface MetricCardProps {
 }
 
 /**
- * The ONLY card in the admin module. Reserved for the dashboard's three
- * headline metrics — everything else uses Section, lists, or tables.
+ * The ONLY card in the admin module. Reserved for the dashboard's headline
+ * metrics — everything else uses Section, lists, or tables.
+ *
+ * Three of them are the steady state. A fourth appears only when students need
+ * attention, so the row stays calm when nothing is wrong and the exception is
+ * unmissable when something is.
  */
 export function MetricCard({
   label,

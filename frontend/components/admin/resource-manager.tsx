@@ -29,7 +29,7 @@ import { FormAlert } from "@/components/auth/form-parts";
 export interface FieldDef {
   name: string;
   label: string;
-  type?: "text" | "number" | "select" | "date" | "checkbox";
+  type?: "text" | "number" | "select" | "date" | "datetime" | "checkbox";
   options?: { value: string; label: string }[];
   required?: boolean;
   placeholder?: string;
@@ -57,6 +57,17 @@ interface ResourceManagerProps<T extends ResourceRow> {
   editable?: boolean;
   /** Describes a row in the delete confirmation, e.g. name or code. */
   describeRow?: (row: T) => string;
+  /**
+   * Send creates somewhere other than the generic resource route.
+   *
+   * Used where creating the record is more than inserting a row — placing a
+   * student also derives their subject enrolments, so that create has to go
+   * through its own RPC. Editing and deleting still use the generic route,
+   * because those really are one-row operations.
+   */
+  createUrl?: string;
+  /** Reshapes the form values for `createUrl`, whose RPC names differ. */
+  toCreatePayload?: (values: Record<string, unknown>) => unknown;
 }
 
 /** Lower-cases a singular for mid-sentence use, but leaves acronyms alone. */
@@ -73,6 +84,8 @@ export function ResourceManager<T extends ResourceRow>({
   emptyDescription,
   editable = true,
   describeRow,
+  createUrl,
+  toCreatePayload,
 }: ResourceManagerProps<T>) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -124,14 +137,16 @@ export function ResourceManager<T extends ResourceRow>({
     }
 
     try {
-      const res = await fetch(
-        editing ? `/api/admin/resources/${slug}/${editing.id}` : `/api/admin/resources/${slug}`,
-        {
-          method: editing ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      );
+      const url = editing
+        ? `/api/admin/resources/${slug}/${editing.id}`
+        : (createUrl ?? `/api/admin/resources/${slug}`);
+      const body = !editing && toCreatePayload ? toCreatePayload(payload) : payload;
+
+      const res = await fetch(url, {
+        method: editing ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
       const json = await res.json();
 
       if (!res.ok) {
@@ -281,7 +296,15 @@ export function ResourceManager<T extends ResourceRow>({
                   label={field.label}
                   value={value}
                   onChange={set}
-                  type={field.type === "number" ? "number" : field.type === "date" ? "date" : "text"}
+                  type={
+                    field.type === "number"
+                      ? "number"
+                      : field.type === "date"
+                        ? "date"
+                        : field.type === "datetime"
+                          ? "datetime-local"
+                          : "text"
+                  }
                   placeholder={field.placeholder}
                   required={field.required}
                 />

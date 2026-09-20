@@ -1,7 +1,17 @@
 "use client";
 
 import { Field } from "@/components/auth/form-parts";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { SectionPicker } from "@/components/onboarding/section-picker";
 import type { OnboardingValues } from "@/components/onboarding/onboarding-steps";
+import type { OnboardingSection } from "@/lib/types/onboarding";
 
 /**
  * The three field-collecting steps.
@@ -55,75 +65,50 @@ export function PersonalStep({ values, errors, disabled, onChange }: StepProps) 
   );
 }
 
-export function AcademicStep({ values, errors, disabled, onChange }: StepProps) {
+export function AcademicStep({
+  values,
+  errors,
+  disabled,
+  onChange,
+  sections,
+}: StepProps & { sections: OnboardingSection[] }) {
   return (
-    <div className={GRID}>
-      <Field
-        id="studentId"
-        label="Student ID"
-        optional
-        placeholder="2021-CS-101"
-        value={values.studentId}
-        onChange={(e) => onChange("studentId", e.target.value)}
-        error={errors.studentId}
-        disabled={disabled}
-        autoFocus
-      />
-      <Field
-        id="department"
-        label="Department"
-        optional
-        placeholder="Computer Science"
-        value={values.department}
-        onChange={(e) => onChange("department", e.target.value)}
-        error={errors.department}
-        disabled={disabled}
-      />
-      <Field
-        id="program"
-        label="Program"
-        optional
-        placeholder="BSCS"
-        value={values.program}
-        onChange={(e) => onChange("program", e.target.value)}
-        error={errors.program}
-        disabled={disabled}
-      />
-      <Field
-        id="academicSession"
-        label="Academic session"
-        optional
-        placeholder="2024–2025"
-        value={values.academicSession}
-        onChange={(e) => onChange("academicSession", e.target.value)}
-        error={errors.academicSession}
-        disabled={disabled}
-      />
-      <Field
-        id="semester"
-        label="Semester"
-        optional
-        placeholder="3"
-        value={values.semester}
-        onChange={(e) => onChange("semester", e.target.value)}
-        error={errors.semester}
-        disabled={disabled}
-      />
-      <Field
-        id="section"
-        label="Section"
-        optional
-        placeholder="A"
-        value={values.section}
-        onChange={(e) => onChange("section", e.target.value)}
-        error={errors.section}
+    <div className="flex flex-col gap-6">
+      <div className="sm:max-w-xs">
+        <Field
+          id="studentId"
+          label="Student ID"
+          optional
+          placeholder="2021-CS-101"
+          value={values.studentId}
+          onChange={(e) => onChange("studentId", e.target.value)}
+          error={errors.studentId}
+          disabled={disabled}
+          autoFocus
+        />
+      </div>
+
+      {/* Five text boxes used to live here. They are one choice now: the
+          section implies the department, programme, session and semester, and
+          submit_onboarding() resolves them from it. */}
+      <SectionPicker
+        sections={sections}
+        value={values.sectionId}
+        onChange={(next) => onChange("sectionId", next)}
+        error={errors.sectionId}
         disabled={disabled}
       />
     </div>
   );
 }
 
-export function TeachingStep({ values, errors, disabled, onChange }: StepProps) {
+export function TeachingStep({
+  values,
+  errors,
+  disabled,
+  onChange,
+  departments,
+}: StepProps & { departments: { id: string; name: string }[] }) {
   return (
     <div className={GRID}>
       <Field
@@ -137,16 +122,53 @@ export function TeachingStep({ values, errors, disabled, onChange }: StepProps) 
         disabled={disabled}
         autoFocus
       />
-      <Field
-        id="department"
-        label="Department"
-        optional
-        placeholder="Computer Science"
-        value={values.department}
-        onChange={(e) => onChange("department", e.target.value)}
-        error={errors.department}
-        disabled={disabled}
-      />
+      {/* A teacher is not placed automatically — an admin assigns them to
+          specific subject/section pairs later — so this is context for the
+          reviewer. It stays a free-text fallback when no department matches,
+          because a new teacher may well precede their department's record. */}
+      {departments.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="departmentId" className="text-foreground/90">
+            Department
+            <span className="font-normal text-muted-foreground">Optional</span>
+          </Label>
+          <Select
+            items={departments.map((d) => ({ value: d.id, label: d.name }))}
+            value={values.departmentId === "" ? null : values.departmentId}
+            onValueChange={(next) => onChange("departmentId", (next as string | null) ?? "")}
+          >
+            <SelectTrigger
+              id="departmentId"
+              disabled={disabled}
+              aria-invalid={errors.departmentId ? true : undefined}
+              className="h-11 w-full rounded-lg px-3.5 data-[size=default]:h-11"
+            >
+              <SelectValue placeholder="Select department" />
+            </SelectTrigger>
+            <SelectContent align="start" alignItemWithTrigger={false} className="max-h-64">
+              {departments.map((department) => (
+                <SelectItem key={department.id} value={department.id}>
+                  {department.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {errors.departmentId && (
+            <p className="text-xs text-destructive">{errors.departmentId}</p>
+          )}
+        </div>
+      ) : (
+        <Field
+          id="department"
+          label="Department"
+          optional
+          placeholder="Computer Science"
+          value={values.department}
+          onChange={(e) => onChange("department", e.target.value)}
+          error={errors.department}
+          disabled={disabled}
+        />
+      )}
       {/* The only long-form field either role has, so it gets the full width
           rather than being cramped into half of it. */}
       <div className="sm:col-span-2">

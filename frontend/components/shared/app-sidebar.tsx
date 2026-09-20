@@ -99,11 +99,20 @@ export function AppSidebar({
               tooltip={`ProctorAI ${roleLabel}`}
               render={<Link href={homeHref} onClick={closeOnMobile} />}
             >
-              <span className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <BrandIcon className="size-4" strokeWidth={2} aria-hidden />
+              {/* Tinted, ringed badge instead of a solid brand-color fill —
+                  matches the outlined mark used in the marketing header
+                  rather than the flat filled square the sidebar starts with
+                  out of the box. */}
+              <span className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-b from-primary/15 to-primary/5 text-primary ring-1 ring-primary/20">
+                <BrandIcon className="size-4" strokeWidth={1.75} aria-hidden />
               </span>
               <span className="grid flex-1 text-left leading-tight">
-                <span className="truncate font-semibold">ProctorAI</span>
+                <span
+                  className="truncate font-semibold tracking-tight"
+                  style={{ fontFamily: "'Space Grotesk', ui-sans-serif, system-ui, sans-serif" }}
+                >
+                  ProctorAI
+                </span>
                 <span className="truncate text-xs text-muted-foreground">{roleLabel}</span>
               </span>
             </SidebarMenuButton>
@@ -114,7 +123,9 @@ export function AppSidebar({
       <SidebarContent>
         {groups.map((group) => (
           <SidebarGroup key={group.label}>
-            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            <SidebarGroupLabel className="text-[11px] font-medium tracking-wide text-sidebar-foreground/45">
+              {group.label}
+            </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {group.items.map((item) => {
@@ -125,7 +136,7 @@ export function AppSidebar({
                         isActive={active}
                         tooltip={item.label}
                         // Comfortable touch height in the mobile sheet, compact on desktop.
-                        className="h-11 md:h-8"
+                        className={`h-11 md:h-8 ${active ? "font-medium" : ""}`}
                         render={
                           <Link
                             href={item.href}
@@ -134,7 +145,15 @@ export function AppSidebar({
                           />
                         }
                       >
-                        <item.icon strokeWidth={1.75} aria-hidden />
+                        {/* Icon picks up the brand color on the active row only —
+                            the label already gets the active treatment from
+                            the sidebar's own styles, so this is one extra,
+                            deliberate signal rather than a duplicate one. */}
+                        <item.icon
+                          strokeWidth={1.5}
+                          aria-hidden
+                          className={active ? "text-primary" : undefined}
+                        />
                         <span>{item.label}</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -218,7 +237,10 @@ function UserMenu({
             // own handlers and the menu never opens. Nothing is lost: the menu
             // itself repeats the name and email, which is all a tooltip would
             // have said when the sidebar is collapsed to icons.
-            className="data-[popup-open]:bg-sidebar-accent data-[popup-open]:text-sidebar-accent-foreground"
+            //
+            // `group` lets the chevron below read this element's own
+            // open/closed state without a second wrapper.
+            className="group data-[popup-open]:bg-sidebar-accent data-[popup-open]:text-sidebar-accent-foreground"
           />
         }
       >
@@ -226,13 +248,16 @@ function UserMenu({
           name={profile.full_name}
           email={profile.email}
           seed={profile.id}
-          className="size-8"
+          className="size-8 ring-1 ring-transparent transition-shadow duration-200 group-data-[popup-open]:ring-2 group-data-[popup-open]:ring-primary/35"
         />
         <span className="grid flex-1 text-left leading-tight">
           <span className="truncate font-medium">{name}</span>
           <span className="truncate text-xs text-muted-foreground">{profile.email}</span>
         </span>
-        <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" aria-hidden />
+        <ChevronsUpDown
+          className="ml-auto size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[popup-open]:rotate-180"
+          aria-hidden
+        />
       </DropdownMenuTrigger>
 
       <DropdownMenuContent
@@ -247,8 +272,10 @@ function UserMenu({
       >
         {/* The menu repeats who you are. Collapsed to icons, the trigger shows
             only an avatar, so without this the menu would open with no
-            indication of whose account it belongs to. */}
-        <div className="flex items-center gap-2 px-2 py-2 text-sm">
+            indication of whose account it belongs to. Set off as a tinted
+            block rather than a plain row, so it reads as "you" and not just
+            another menu item. */}
+        <div className="mx-1 mt-1 flex items-center gap-2 rounded-md bg-sidebar-accent/50 px-2 py-2 text-sm">
           <UserAvatar
             name={profile.full_name}
             email={profile.email}
@@ -271,7 +298,7 @@ function UserMenu({
                   onClick={onNavigate}
                   render={<Link href={item.href} />}
                 >
-                  <item.icon strokeWidth={1.75} aria-hidden />
+                  <item.icon strokeWidth={1.5} aria-hidden />
                   {item.label}
                 </DropdownMenuItem>
               ))}
@@ -290,9 +317,9 @@ function UserMenu({
           onClick={handleLogout}
         >
           {isSubmitting ? (
-            <Loader2 className="animate-spin" aria-hidden />
+            <Loader2 className="size-4 animate-spin" aria-hidden />
           ) : (
-            <LogOut strokeWidth={1.75} aria-hidden />
+            <LogOut className="size-4" strokeWidth={1.5} aria-hidden />
           )}
           Sign out
         </DropdownMenuItem>

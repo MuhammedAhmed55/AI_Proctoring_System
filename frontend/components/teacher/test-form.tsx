@@ -110,6 +110,22 @@ export function TestForm({
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+
+    // The schedule is mandatory here even though the database still permits a
+    // draft without one (tests_schedulable, migration 015). The form is the
+    // stricter of the two on purpose: a test with no date is not something
+    // anyone sets out to create, and catching it now beats discovering it at
+    // publish time.
+    const duration = Number(values.durationMinutes);
+    if (!values.date || !values.time) {
+      setError("Choose a date and a start time.");
+      return;
+    }
+    if (!values.durationMinutes || !Number.isFinite(duration) || duration < 1) {
+      setError("Enter how long the test runs, in minutes.");
+      return;
+    }
+
     setSubmitting(true);
 
     const payload = {
@@ -118,7 +134,7 @@ export function TestForm({
       title: values.title,
       description: values.description,
       scheduledAt: toScheduledAt(values.date, values.time),
-      durationMinutes: values.durationMinutes ? Number(values.durationMinutes) : null,
+      durationMinutes: duration,
     };
 
     try {
@@ -208,12 +224,14 @@ export function TestForm({
             value={values.date}
             onChange={set("date")}
             minDate={new Date()}
+            required
           />
           <TimeField
             id="test-time"
             label="Start time"
             value={values.time}
             onChange={set("time")}
+            required
           />
           <TextField
             label="Duration"
@@ -222,12 +240,14 @@ export function TestForm({
             onChange={set("durationMinutes")}
             placeholder="60"
             hint="Minutes"
+            required
           />
         </div>
 
         <p className="text-sm text-muted-foreground text-pretty">
           Total marks are calculated from the questions you add, so there is nothing to set here.
-          A draft can be saved incomplete — the schedule is only required to publish.
+          The schedule is required: a draft still needs a date, a start time and a duration before
+          it can be saved.
         </p>
       </fieldset>
 

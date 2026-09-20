@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { FormAlert } from "@/components/auth/form-parts";
@@ -10,6 +10,7 @@ import {
   TeachingStep,
 } from "@/components/onboarding/field-steps";
 import { OnboardingProgress } from "@/components/onboarding/onboarding-progress";
+import type { OnboardingSection } from "@/lib/types/onboarding";
 import {
   EMPTY_VALUES,
   stepForField,
@@ -43,8 +44,19 @@ import type { RequestedRole } from "@/lib/types/auth";
  * preserves everything typed — going back to fix a name must not cost the six
  * academic fields entered after it.
  */
-export function OnboardingWizard() {
+export function OnboardingWizard({ sections }: { sections: OnboardingSection[] }) {
   const router = useRouter();
+
+  // Departments come from the same list rather than a second query: a teacher
+  // only needs the ones that actually exist, and the sections already carry
+  // them.
+  const departments = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const section of sections) seen.set(section.department_id, section.department_name);
+    return [...seen]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [sections]);
 
   const [role, setRole] = useState<RequestedRole | null>(null);
   const [index, setIndex] = useState(0);
@@ -212,6 +224,7 @@ export function OnboardingWizard() {
                 errors={errors}
                 disabled={submitting}
                 onChange={setField}
+                sections={sections}
               />
             )}
 
@@ -221,11 +234,18 @@ export function OnboardingWizard() {
                 errors={errors}
                 disabled={submitting}
                 onChange={setField}
+                departments={departments}
               />
             )}
 
             {step.id === "review" && role && (
-              <ReviewStep role={role} values={values} onEditStep={editStep} />
+              <ReviewStep
+                role={role}
+                values={values}
+                onEditStep={editStep}
+                sections={sections}
+                departments={departments}
+              />
             )}
           </div>
         </StepShell>

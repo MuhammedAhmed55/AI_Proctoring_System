@@ -57,6 +57,7 @@ function SelectTrigger({
 
 function SelectContent({
   className,
+  listClassName,
   children,
   side = "bottom",
   sideOffset = 4,
@@ -64,7 +65,16 @@ function SelectContent({
   alignOffset = 0,
   alignItemWithTrigger = true,
   ...props
-}: SelectPrimitive.Popup.Props &
+}: SelectPrimitive.Popup.Props & {
+  /**
+   * Classes for the option list itself, not the popup around it.
+   *
+   * Exists so a short, fixed set of options can be laid out as a grid instead
+   * of a tall scrolling column — twelve hours read far better as 3x4 than as a
+   * one-item-wide list you have to scroll.
+   */
+  listClassName?: string
+} &
   Pick<
     SelectPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger"
@@ -86,7 +96,7 @@ function SelectContent({
           {...props}
         >
           <SelectScrollUpButton />
-          <SelectPrimitive.List>{children}</SelectPrimitive.List>
+          <SelectPrimitive.List className={listClassName}>{children}</SelectPrimitive.List>
           <SelectScrollDownButton />
         </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>
@@ -125,6 +135,7 @@ function SelectItem({
         {children}
       </SelectPrimitive.ItemText>
       <SelectPrimitive.ItemIndicator
+        data-slot="select-item-indicator"
         render={
           <span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center" />
         }

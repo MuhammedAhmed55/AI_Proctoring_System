@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { AuthServiceError } from "@/lib/services/auth.service";
 import { profileRepository } from "@/lib/repositories/profile.repository";
 import type { OnboardingInput } from "@/lib/validators/onboarding.validators";
+import type { OnboardingSection } from "@/lib/types/onboarding";
 
 function toFriendlyError(message: string): string {
   const lower = message.toLowerCase();
@@ -29,5 +30,22 @@ export const onboardingService = {
     }
 
     return data;
+  },
+
+  /**
+   * Sections a student may pick during onboarding.
+   *
+   * Returns an empty list rather than throwing when the academic structure has
+   * not been set up yet. Someone mid-onboarding should never be blocked by an
+   * administrator not having created any sections — the picker says so and
+   * they submit without one, to be placed by hand at approval.
+   */
+  async listSections(supabase: SupabaseClient): Promise<OnboardingSection[]> {
+    const { data, error } = await profileRepository.listOnboardingSections(supabase);
+    if (error) {
+      console.error("[onboardingService.listSections]", error.message);
+      return [];
+    }
+    return (data ?? []) as OnboardingSection[];
   },
 };

@@ -19,6 +19,10 @@ import type { RequestedRole } from "@/lib/types/auth";
  * teacher_onboarding_profiles). A teacher has an employee id, a department and
  * a qualification — there is no designation, institution or subjects-taught
  * column, so those are not collected.
+ *
+ * A student no longer types their academic details. They pick a section from
+ * the real academic records (migration 027), which is what lets approval place
+ * them and enrol them in that section's subjects automatically.
  */
 
 export type StepId = "role" | "personal" | "academic" | "teaching" | "review";
@@ -60,8 +64,8 @@ export const STUDENT_STEPS: StepDefinition[] = [
   {
     id: "academic",
     label: "Academic",
-    title: "Your academic details",
-    description: "Used to place you in the right section, so the correct exams reach you.",
+    title: "Find your class",
+    description: "Pick your section and the right exams will reach you automatically.",
   },
   REVIEW_STEP,
 ];
@@ -85,17 +89,25 @@ export function stepsFor(role: RequestedRole | null): StepDefinition[] {
   return STUDENT_STEPS;
 }
 
-/** Every field the wizard holds, flat. Split by role only when submitted. */
+/**
+ * Every field the wizard holds, flat. Split by role only when submitted.
+ *
+ * `sectionId` is the student's whole academic answer — the department,
+ * programme, session and semester are implied by it and resolved server-side,
+ * so holding them here would be four more things to keep in step with a fifth.
+ * The picker still asks for them, but as filters rather than stored values.
+ */
 export interface OnboardingValues {
   fullName: string;
   phone: string;
   studentId: string;
-  department: string;
-  program: string;
-  academicSession: string;
-  semester: string;
-  section: string;
+  /** Student: the chosen section. Empty until one is picked. */
+  sectionId: string;
   employeeId: string;
+  /** Teacher: a real department row, when one matches. */
+  departmentId: string;
+  /** Teacher: free text, for a department that has not been created yet. */
+  department: string;
   qualification: string;
 }
 
@@ -103,12 +115,10 @@ export const EMPTY_VALUES: OnboardingValues = {
   fullName: "",
   phone: "",
   studentId: "",
-  department: "",
-  program: "",
-  academicSession: "",
-  semester: "",
-  section: "",
+  sectionId: "",
   employeeId: "",
+  departmentId: "",
+  department: "",
   qualification: "",
 };
 
@@ -118,15 +128,12 @@ const PERSONAL_RULES = studentOnboardingSchema.pick({ fullName: true, phone: tru
 
 const ACADEMIC_RULES = studentOnboardingSchema.pick({
   studentId: true,
-  department: true,
-  program: true,
-  academicSession: true,
-  semester: true,
-  section: true,
+  sectionId: true,
 });
 
 const TEACHING_RULES = teacherOnboardingSchema.pick({
   employeeId: true,
+  departmentId: true,
   department: true,
   qualification: true,
 });
@@ -151,16 +158,13 @@ export function validateStep(
     case "academic":
       result = ACADEMIC_RULES.safeParse({
         studentId: values.studentId,
-        department: values.department,
-        program: values.program,
-        academicSession: values.academicSession,
-        semester: values.semester,
-        section: values.section,
+        sectionId: values.sectionId,
       });
       break;
     case "teaching":
       result = TEACHING_RULES.safeParse({
         employeeId: values.employeeId,
+        departmentId: values.departmentId,
         department: values.department,
         qualification: values.qualification,
       });
@@ -190,11 +194,7 @@ export function toSubmission(role: RequestedRole, values: OnboardingValues) {
       requestedRole: "STUDENT" as const,
       ...base,
       studentId: values.studentId || undefined,
-      department: values.department || undefined,
-      program: values.program || undefined,
-      academicSession: values.academicSession || undefined,
-      semester: values.semester || undefined,
-      section: values.section || undefined,
+      sectionId: values.sectionId || undefined,
     };
   }
 
@@ -202,6 +202,7 @@ export function toSubmission(role: RequestedRole, values: OnboardingValues) {
     requestedRole: "TEACHER" as const,
     ...base,
     employeeId: values.employeeId || undefined,
+    departmentId: values.departmentId || undefined,
     department: values.department || undefined,
     qualification: values.qualification || undefined,
   };

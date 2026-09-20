@@ -140,6 +140,99 @@ export const adminRepository = {
       .single<Profile>();
   },
 
+  // --- student placement ---
+
+  /**
+   * The single sanctioned way to place a student. Wraps
+   * public.enroll_student_in_section(), so the section enrolment AND the core
+   * subject enrolments are written together or not at all.
+   */
+  async placeStudent(supabase: SupabaseClient, studentId: string, sectionId: string) {
+    return supabase.rpc("admin_place_student", {
+      p_student_id: studentId,
+      p_section_id: sectionId,
+    });
+  },
+
+  /** Additive re-derivation of missing core enrolments. Never deletes. */
+  async repairEnrollments(supabase: SupabaseClient, studentId?: string) {
+    return supabase.rpc("admin_repair_student_enrollments", {
+      p_student_id: studentId ?? null,
+    });
+  },
+
+  async getEnrollmentHealth(supabase: SupabaseClient) {
+    return supabase.rpc("admin_enrollment_health");
+  },
+
+  async getEnrollmentRoster(supabase: SupabaseClient) {
+    return supabase.rpc("admin_enrollment_roster");
+  },
+
+  // --- teaching slots ---
+
+  /**
+   * The only write path for teacher assignments. Handles assign, replace and
+   * vacate in one call so the UI never has to decide which of those it is
+   * doing — and so a replacement is one atomic statement rather than a delete
+   * plus an insert that could half-fail.
+   */
+  async assignTeacher(
+    supabase: SupabaseClient,
+    args: { subjectId: string; sectionId: string; teacherId: string | null },
+  ) {
+    return supabase.rpc("admin_assign_teacher", {
+      p_subject_id: args.subjectId,
+      p_section_id: args.sectionId,
+      p_teacher_id: args.teacherId,
+    });
+  },
+
+  async getSectionTeaching(supabase: SupabaseClient, sectionId: string) {
+    return supabase.rpc("admin_section_teaching", { p_section_id: sectionId });
+  },
+
+  // --- individual student override ---
+
+  async getStudentSubjects(supabase: SupabaseClient, studentId: string) {
+    return supabase.rpc("admin_student_subjects", { p_student_id: studentId });
+  },
+
+  async setStudentSubject(
+    supabase: SupabaseClient,
+    args: { studentId: string; subjectId: string; enrolled: boolean },
+  ) {
+    return supabase.rpc("admin_set_student_subject", {
+      p_student_id: args.studentId,
+      p_subject_id: args.subjectId,
+      p_enrolled: args.enrolled,
+    });
+  },
+
+  // --- curriculum ---
+
+  /**
+   * Replaces one programme-semester curriculum with `entries`, atomically.
+   *
+   * An RPC rather than a sequence of table writes: the diff has to be one
+   * transaction, and a client issuing insert/update/delete separately could
+   * leave a semester half-changed with nothing recording that it happened.
+   */
+  async saveSemesterCurriculum(
+    supabase: SupabaseClient,
+    args: {
+      programId: string;
+      semesterNumber: number;
+      entries: { subject_id: string }[];
+    },
+  ) {
+    return supabase.rpc("admin_save_semester_curriculum", {
+      p_program_id: args.programId,
+      p_semester_number: args.semesterNumber,
+      p_entries: args.entries,
+    });
+  },
+
   // --- global appearance settings ---
 
   async getAppSettings(supabase: SupabaseClient) {

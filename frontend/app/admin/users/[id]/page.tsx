@@ -9,6 +9,8 @@ import { RoleCell, StatusPill } from "@/components/admin/status-pill";
 import { UserApprovalActions } from "@/components/admin/user-approval-actions";
 import { createClient } from "@/lib/supabase/server";
 import { adminService } from "@/lib/services/admin.service";
+import { StudentSubjectOverride } from "@/components/admin/student-subject-override";
+import type { StudentSubjectRow } from "@/lib/types/admin";
 import { AuthServiceError } from "@/lib/services/auth.service";
 
 export const metadata: Metadata = { title: "User details — ProctorAI Admin" };
@@ -43,6 +45,17 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
   }
 
   const { profile, student, teacher } = detail;
+
+  // Only meaningful for a student, and a failure here must not take the whole
+  // page down — the rest of the record is still worth showing.
+  let studentSubjects: StudentSubjectRow[] = [];
+  if (profile.role === "STUDENT") {
+    try {
+      studentSubjects = await adminService.getStudentSubjects(supabase, profile.id);
+    } catch {
+      studentSubjects = [];
+    }
+  }
 
   return (
     <>
@@ -93,6 +106,15 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
             <Row label="Registered" value={new Date(profile.created_at).toLocaleString()} />
           </Details>
         </Section>
+
+        {profile.role === "STUDENT" && (
+          <Section
+            title="Subject enrolment"
+            description="Derived from the curriculum — change only for exceptions"
+          >
+            <StudentSubjectOverride studentId={profile.id} rows={studentSubjects} />
+          </Section>
+        )}
 
         {student && (
           <Section title="Student details" description="Submitted during onboarding">

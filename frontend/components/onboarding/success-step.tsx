@@ -34,9 +34,13 @@ export function SuccessStep({ roleLabel }: { roleLabel: string }) {
         </p>
       </div>
 
-      <div className="flex w-full max-w-xs flex-col gap-2 rounded-xl border border-border px-4 py-3">
+      {/* items-center on the card and justify-center on the row: the card
+          inherits text-center from the page, which centred the label but left
+          the status itself packed against the left edge, because a flex row
+          does not follow text-align. */}
+      <div className="flex w-full max-w-xs flex-col items-center gap-2 rounded-xl border border-border px-4 py-3">
         <span className="text-xs text-muted-foreground">Application status</span>
-        <span className="flex items-center gap-2 text-sm font-medium">
+        <span className="flex items-center justify-center gap-2 text-sm font-medium">
           <span aria-hidden className="relative flex size-2">
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />
             <span className="relative inline-flex size-2 rounded-full bg-primary" />

@@ -360,13 +360,51 @@ export function TimeField({
   hint?: string;
   error?: string;
 }) {
-  const parsed = parse24(value);
-  const hour12 = parsed?.hour12 ?? "";
-  const minute = parsed?.minute ?? "";
-  const meridiem = parsed?.meridiem ?? "";
+  /**
+   * The three parts are held HERE, not derived from `value`.
+   *
+   * They used to be read back out of the committed 24-hour string, which made
+   * the field impossible to fill: `commit` deliberately emits nothing until all
+   * three parts are known, so choosing an hour left `value` empty, and the next
+   * render read that empty value straight back and reset the hour to "--".
+   * Every part was a no-op waiting on two others that could never arrive.
+   *
+   * Local state lets a half-finished time exist on screen — which is the whole
+   * point of picking one part at a time — while `onChange` still only ever sees
+   * a complete one.
+   */
+  const [parts, setParts] = useState(() => {
+    const initial = parse24(value);
+    return {
+      h: initial?.hour12 ?? "",
+      m: initial?.minute ?? "",
+      p: (initial?.meridiem ?? "") as "AM" | "PM" | "",
+    };
+  });
 
   /**
-   * Emit only once all three parts are known.
+   * Re-sync when the value is replaced from outside — an existing test loading
+   * in, or the form being reset. Adjusting state during render rather than in
+   * an effect, so there is no flash of the stale time.
+   *
+   * Our own commits land here too, harmlessly: parsing back what we just
+   * formatted yields the same three parts.
+   */
+  const [lastValue, setLastValue] = useState(value);
+  if (value !== lastValue) {
+    setLastValue(value);
+    const next = parse24(value);
+    setParts({
+      h: next?.hour12 ?? "",
+      m: next?.minute ?? "",
+      p: (next?.meridiem ?? "") as "AM" | "PM" | "",
+    });
+  }
+
+  const { h: hour12, m: minute, p: meridiem } = parts;
+
+  /**
+   * Record the part, and emit only once all three are known.
    *
    * Half a time is not a time, and writing "09:00" the moment an hour is picked
    * would silently schedule something the teacher never chose.
@@ -375,8 +413,14 @@ export function TimeField({
     const h = next.h ?? hour12;
     const m = next.m ?? minute;
     const p = (next.p ?? meridiem) as "AM" | "PM" | "";
+
+    setParts({ h, m, p });
     if (!h || !m || !p) return;
-    onChange(to24(h, m, p));
+
+    const emitted = to24(h, m, p);
+    // Guard against re-emitting an unchanged value, which would loop back
+    // through the resync above for nothing.
+    if (emitted !== value) onChange(emitted);
   }
 
   return (
@@ -397,6 +441,7 @@ export function TimeField({
           value={hour12}
           placeholder="--"
           options={HOURS}
+          columns={3}
           onChange={(next) => commit({ h: next })}
         />
         <span aria-hidden className="text-sm text-muted-foreground">
@@ -407,6 +452,7 @@ export function TimeField({
           value={minute}
           placeholder="--"
           options={MINUTES}
+          columns={3}
           onChange={(next) => commit({ m: next })}
         />
         <TimePart
@@ -430,6 +476,7 @@ function TimePart({
   options,
   onChange,
   className,
+  columns = 1,
 }: {
   id?: string;
   ariaLabel: string;
@@ -438,6 +485,15 @@ function TimePart({
   options: readonly string[];
   onChange: (value: string) => void;
   className?: string;
+  /**
+   * How many columns to lay the options out in.
+   *
+   * Twelve hours in a single column is 300-odd pixels of scrolling list about
+   * as wide as a thumbnail — and with no room below the field it flips upward
+   * and covers whatever is above it. Three columns fit without scrolling at
+   * all, so the popup is short, readable, and stays where it opens.
+   */
+  columns?: 1 | 3;
 }) {
   const items = options.map((option) => ({ value: option, label: option }));
 
@@ -461,9 +517,34 @@ function TimePart({
       >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent align="start" alignItemWithTrigger={false} className="max-h-56 min-w-16">
+      <SelectContent
+        align="start"
+        alignItemWithTrigger={false}
+        className={cn(
+          "max-h-64 w-auto",
+          // Wide enough that the options are not a sliver; the grid below does
+          // the rest of the work.
+          columns === 3 ? "min-w-36" : "min-w-20",
+        )}
+        listClassName={cn(columns === 3 && "grid grid-cols-3 gap-0.5")}
+      >
         {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
+          <SelectItem
+            key={item.value}
+            value={item.value}
+            className={cn(
+              columns === 3 &&
+                // The tick is absolutely positioned in the item's right
+                // padding, which in a narrow grid cell lands on top of the
+                // number. Hide it and let the selected state say which one is
+                // chosen — clearer at this size than a check over a digit.
+                cn(
+                  "justify-center px-1.5 tabular-nums",
+                  "[&_[data-slot=select-item-indicator]]:hidden",
+                  "data-selected:bg-primary/15 data-selected:font-medium data-selected:text-primary",
+                ),
+            )}
+          >
             {item.label}
           </SelectItem>
         ))}

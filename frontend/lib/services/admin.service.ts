@@ -4,8 +4,26 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { adminRepository } from "@/lib/repositories/admin.repository";
 import { academicRepository } from "@/lib/repositories/academic.repository";
 import { AuthServiceError } from "@/lib/services/auth.service";
-import type { UserDetail, UserFilters } from "@/lib/types/admin";
-import type { CreateUserInput } from "@/lib/validators/admin.validators";
+import type {
+  AssignTeacherResult,
+  CurriculumSaveResult,
+  SectionTeachingRow,
+  SetStudentSubjectResult,
+  StudentSubjectRow,
+  EnrollmentHealth,
+  EnrollmentRosterRow,
+  PlacementResult,
+  RepairResult,
+  UserDetail,
+  UserFilters,
+} from "@/lib/types/admin";
+import type {
+  AssignTeacherInput,
+  CreateUserInput,
+  PlaceStudentInput,
+  SaveCurriculumInput,
+  SetStudentSubjectInput,
+} from "@/lib/validators/admin.validators";
 import type { Role } from "@/lib/types/auth";
 
 /**
@@ -60,6 +78,40 @@ function toFriendlyError(message: string): string {
   }
   if (lower.includes("only student or teacher can be created")) {
     return "Only students and teachers can be created here.";
+  }
+
+  // --- placement and curriculum ---
+  // These are raised for the admin to act on, so unlike the cases above the
+  // wording is kept close to the original rather than generalised away.
+  if (lower.includes("only an approved teacher can be assigned")) {
+    return "Only an approved teacher can be assigned to a subject.";
+  }
+  if (lower.includes("violates restrict setting") || lower.includes("restrict")) {
+    return "This subject already has tests, so it cannot be left without a teacher. Assign someone else instead.";
+  }
+  if (lower.includes("only an approved student can be placed")) {
+    return "Only an approved student can be placed in a section.";
+  }
+  if (lower.includes("section not found")) {
+    return "That section no longer exists. Refresh and try again.";
+  }
+  if (lower.includes("student not found")) {
+    return "That student account no longer exists. Refresh and try again.";
+  }
+  if (lower.includes("listed more than once")) {
+    return "The same subject appears twice in this curriculum.";
+  }
+  if (lower.includes("unknown subject")) {
+    return "One of the selected subjects no longer exists. Refresh and try again.";
+  }
+  if (lower.includes("programme not found") || lower.includes("program not found")) {
+    return "That programme no longer exists. Refresh and try again.";
+  }
+  if (lower.includes("semester must be between")) {
+    return "Choose a semester between 1 and 12.";
+  }
+  if (lower.includes("no curriculum was provided") || lower.includes("must be a list")) {
+    return "The curriculum could not be read. Please try again.";
   }
 
   return "Something went wrong. Please try again.";
@@ -207,6 +259,97 @@ export const adminService = {
     values: Record<string, string | undefined>,
   ) {
     return unwrap(await adminRepository.updateAppSettings(supabase, values));
+  },
+
+  // --- student placement ---
+
+  /**
+   * Places a student and reports how many core subjects that produced, so the
+   * admin sees the derivation happen instead of having to trust it.
+   */
+  async placeStudent(supabase: SupabaseClient, input: PlaceStudentInput) {
+    return unwrap(
+      await adminRepository.placeStudent(supabase, input.studentId, input.sectionId),
+    ) as PlacementResult;
+  },
+
+  async repairEnrollments(supabase: SupabaseClient, studentId?: string) {
+    return unwrap(await adminRepository.repairEnrollments(supabase, studentId)) as RepairResult;
+  },
+
+  async getEnrollmentHealth(supabase: SupabaseClient) {
+    return unwrap(await adminRepository.getEnrollmentHealth(supabase)) as EnrollmentHealth;
+  },
+
+  async getEnrollmentRoster(supabase: SupabaseClient) {
+    const { data, error } = await adminRepository.getEnrollmentRoster(supabase);
+    if (error) {
+      console.error("[adminService.getEnrollmentRoster]", error.message);
+      throw new AuthServiceError(toFriendlyError(error.message), 400);
+    }
+    return (data ?? []) as EnrollmentRosterRow[];
+  },
+
+  // --- teaching slots ---
+
+  async assignTeacher(supabase: SupabaseClient, input: AssignTeacherInput) {
+    return unwrap(
+      await adminRepository.assignTeacher(supabase, {
+        subjectId: input.subjectId,
+        sectionId: input.sectionId,
+        teacherId: input.teacherId,
+      }),
+    ) as AssignTeacherResult;
+  },
+
+  async getSectionTeaching(supabase: SupabaseClient, sectionId: string) {
+    const { data, error } = await adminRepository.getSectionTeaching(supabase, sectionId);
+    if (error) {
+      console.error("[adminService.getSectionTeaching]", error.message);
+      throw new AuthServiceError(toFriendlyError(error.message), 400);
+    }
+    return (data ?? []) as SectionTeachingRow[];
+  },
+
+  // --- individual student override ---
+
+  async getStudentSubjects(supabase: SupabaseClient, studentId: string) {
+    const { data, error } = await adminRepository.getStudentSubjects(supabase, studentId);
+    if (error) {
+      console.error("[adminService.getStudentSubjects]", error.message);
+      throw new AuthServiceError(toFriendlyError(error.message), 400);
+    }
+    return (data ?? []) as StudentSubjectRow[];
+  },
+
+  async setStudentSubject(supabase: SupabaseClient, input: SetStudentSubjectInput) {
+    return unwrap(
+      await adminRepository.setStudentSubject(supabase, {
+        studentId: input.studentId,
+        subjectId: input.subjectId,
+        enrolled: input.enrolled,
+      }),
+    ) as SetStudentSubjectResult;
+  },
+
+  // --- curriculum ---
+
+  /**
+   * Saves a whole semester curriculum and returns what actually changed, so
+   * the UI can report "3 added, 1 removed" rather than a bare "Saved" the
+   * admin has to take on trust.
+   */
+  async saveSemesterCurriculum(
+    supabase: SupabaseClient,
+    input: SaveCurriculumInput,
+  ): Promise<CurriculumSaveResult> {
+    return unwrap(
+      await adminRepository.saveSemesterCurriculum(supabase, {
+        programId: input.programId,
+        semesterNumber: input.semesterNumber,
+        entries: input.entries,
+      }),
+    ) as CurriculumSaveResult;
   },
 
   // --- generic academic CRUD ---

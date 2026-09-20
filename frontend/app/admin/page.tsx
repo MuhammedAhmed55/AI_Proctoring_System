@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { GraduationCap, UserCheck, Users } from "lucide-react";
+import { GraduationCap, TriangleAlert, UserCheck, Users } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/server";
 import { adminService } from "@/lib/services/admin.service";
@@ -25,6 +25,10 @@ export default async function AdminDashboardPage() {
   ]);
 
   const pending = stats.pending_approvals;
+  // Students who cannot see their exams because their placement is incomplete.
+  // Rendered only when there are any — a permanent "0 problems" card is noise,
+  // and the dashboard's three headline metrics are the steady state.
+  const enrollmentIssues = stats.enrollment_issues ?? 0;
 
   return (
     <>
@@ -60,6 +64,16 @@ export default async function AdminDashboardPage() {
           }
           href={pending > 0 ? "/admin/users?status=PENDING_APPROVAL" : "/admin/users?status=APPROVED"}
         />
+        {enrollmentIssues > 0 && (
+          <MetricCard
+            label="Students needing attention"
+            value={enrollmentIssues}
+            icon={TriangleAlert}
+            highlight
+            hint="Incomplete or contradictory placement — they cannot see their exams"
+            href="/admin/assignments?tab=subjects"
+          />
+        )}
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">

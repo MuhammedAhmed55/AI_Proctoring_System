@@ -83,6 +83,49 @@ export const subjectSchema = z.object({
   credit_hours: z.coerce.number().int().min(1).max(12).optional().nullable(),
 });
 
+/**
+ * One subject a programme teaches in one semester.
+ *
+ * Keyed on the semester NUMBER, not a semesters row: the curriculum is a
+ * property of the programme and holds across sessions, so keying it to a
+ * session-scoped semester would mean re-entering it every term.
+ */
+export const programCurriculumSchema = z.object({
+  program_id: uuid,
+  semester_number: z.coerce.number().int().min(1).max(12),
+  subject_id: uuid,
+});
+
+/**
+ * A whole semester's curriculum, submitted as one set.
+ *
+ * `entries` is the curriculum the admin wants to EXIST, not a list of changes
+ * to make — public.admin_save_semester_curriculum() diffs it against what is
+ * stored. An empty array is therefore valid and means "this semester teaches
+ * nothing yet"; it is the caller omitting the field entirely that is rejected.
+ *
+ * Every rule here is re-checked inside that function, which is the actual
+ * enforcement — this layer exists so a malformed form fails immediately with a
+ * message pointing at the right field.
+ */
+export const saveCurriculumSchema = z.object({
+  programId: uuid,
+  semesterNumber: z.coerce.number().int().min(1, "Min 1").max(12, "Max 12"),
+  entries: z
+    .array(
+      // Just the subject: every entry is core since migration 033.
+      z.object({ subject_id: uuid }),
+    )
+    // A ceiling no real semester approaches, so it only ever stops a
+    // malformed or hostile payload rather than a legitimate curriculum.
+    .max(60, "A semester cannot hold more than 60 subjects"),
+}).refine(
+  (v) => new Set(v.entries.map((e) => e.subject_id)).size === v.entries.length,
+  { message: "The same subject is listed more than once", path: ["entries"] },
+);
+
+export type SaveCurriculumInput = z.infer<typeof saveCurriculumSchema>;
+
 // ---------------------------------------------------------------------
 // Assignments
 // ---------------------------------------------------------------------
@@ -102,6 +145,61 @@ export const subjectEnrollmentSchema = z.object({
   student_id: uuid,
   subject_id: uuid,
 });
+
+/**
+ * Staffing one teaching slot.
+ *
+ * teacherId null vacates it. The database refuses that while the slot has
+ * tests — a class with work set cannot be left with nobody responsible — and
+ * refuses a second teacher on a slot outright.
+ */
+export const assignTeacherSchema = z.object({
+  subjectId: uuid,
+  sectionId: uuid,
+  teacherId: uuid.nullable(),
+});
+
+/**
+ * One manual correction to one student's subjects.
+ *
+ * The exception, not the workflow: subject enrolments are derived from the
+ * curriculum when a student is placed. This exists for what a rule cannot
+ * express, and every use is audited as a manual override.
+ */
+export const setStudentSubjectSchema = z.object({
+  studentId: uuid,
+  subjectId: uuid,
+  enrolled: z.boolean(),
+});
+
+export type AssignTeacherInput = z.infer<typeof assignTeacherSchema>;
+export type SetStudentSubjectInput = z.infer<typeof setStudentSubjectSchema>;
+
+/**
+ * Placing a student, the only sanctioned way.
+ *
+ * Distinct from sectionEnrollmentSchema, which describes a raw table row. This
+ * one feeds public.admin_place_student(), which also derives the student's
+ * core subjects — the thing a raw insert silently skipped.
+ */
+export const placeStudentSchema = z.object({
+  studentId: uuid,
+  sectionId: uuid,
+});
+
+/**
+ * Re-derive missing core enrolments. Additive only — see the function comment
+ * in migration 029 for what it deliberately refuses to do.
+ *
+ * Omitting studentId repairs every placed student, which is the usual case
+ * (the admin is acting on a dashboard count, not on one person).
+ */
+export const repairEnrollmentsSchema = z.object({
+  studentId: uuid.optional(),
+});
+
+export type PlaceStudentInput = z.infer<typeof placeStudentSchema>;
+export type RepairEnrollmentsInput = z.infer<typeof repairEnrollmentsSchema>;
 
 
 // ---------------------------------------------------------------------
@@ -161,7 +259,20 @@ export const appSettingsSchema = z
     message: "No settings were provided",
   });
 
-/** Maps a resource slug to its schema + table, for the generic CRUD route. */
+/**
+ * Maps a resource slug to its schema + table, for the generic CRUD route.
+ *
+ * `derived: true` marks a table the system writes and a human does not. Such a
+ * resource may still be READ and DELETED — deletion is the admin's escape
+ * hatch for a row that should not be there — but CREATE and UPDATE are
+ * refused, because a hand-written row would contradict the rule the system
+ * derives the rest from.
+ *
+ * subject_enrollments is the case in point: a (student, subject) pair typed in
+ * by hand carries no section, so it can grant a student eligibility for an
+ * exam their curriculum never included. Those rows are produced by
+ * public.enroll_student_in_section() now, from the curriculum.
+ */
 export const RESOURCES = {
   departments: { table: "departments", schema: departmentSchema },
   programs: { table: "programs", schema: programSchema },
@@ -169,10 +280,20 @@ export const RESOURCES = {
   semesters: { table: "semesters", schema: semesterSchema },
   sections: { table: "sections", schema: sectionSchema },
   subjects: { table: "subjects", schema: subjectSchema },
+  "program-curriculum": { table: "program_curriculum", schema: programCurriculumSchema },
   "teacher-assignments": { table: "teacher_assignments", schema: teacherAssignmentSchema },
   "section-enrollments": { table: "section_enrollments", schema: sectionEnrollmentSchema },
-  "subject-enrollments": { table: "subject_enrollments", schema: subjectEnrollmentSchema },
+  "subject-enrollments": {
+    table: "subject_enrollments",
+    schema: subjectEnrollmentSchema,
+    derived: true,
+  },
 } as const;
+
+/** True when a slug is system-written: readable and deletable, never authored. */
+export function isDerivedResource(slug: ResourceSlug): boolean {
+  return "derived" in RESOURCES[slug] && RESOURCES[slug].derived === true;
+}
 
 export type ResourceSlug = keyof typeof RESOURCES;
 

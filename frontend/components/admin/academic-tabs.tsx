@@ -21,7 +21,13 @@ interface Props {
   sections: Section[];
 }
 
-export function AcademicTabs({ departments, programs, sessions, semesters, sections }: Props) {
+export function AcademicTabs({
+  departments,
+  programs,
+  sessions,
+  semesters,
+  sections,
+}: Props) {
   const TABS = [
     { id: "departments", label: "Departments", count: departments.length },
     { id: "programs", label: "Programs", count: programs.length },
@@ -280,6 +286,7 @@ export function AcademicTabs({ departments, programs, sessions, semesters, secti
           />
         </SegmentedTabPanel>
       )}
+
     </div>
   );
 }
