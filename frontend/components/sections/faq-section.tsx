@@ -1,9 +1,13 @@
+"use client";
+
+import { Plus } from "lucide-react";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { cn } from "@/lib/utils";
 
 const FAQS = [
   {
@@ -40,27 +44,82 @@ const FAQS = [
 
 export function FaqSection() {
   return (
-    <section id="faq" className="bg-muted/30 py-20">
-      <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            Frequently asked questions
-          </h2>
-          <p className="mt-4 text-muted-foreground text-pretty">
-            Everything you need to know before rolling ProctorAI out to your candidates.
-          </p>
-        </div>
+    <section id="faq" className="relative overflow-hidden py-24 sm:py-32">
+      {/* Ambient background accents */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10"
+      >
+        <div className="absolute left-1/2 top-0 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-primary/5 blur-3xl" />
+      </div>
 
-        <Accordion className="mt-10 w-full">
-          {FAQS.map((faq, i) => (
-            <AccordionItem key={faq.question} value={`item-${i}`}>
-              <AccordionTrigger className="text-left">{faq.question}</AccordionTrigger>
-              <AccordionContent className="text-muted-foreground text-pretty">
-                {faq.answer}
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
+          {/* Left: sticky heading column */}
+          <div className="lg:sticky lg:top-24 lg:self-start">
+            <span className="inline-flex items-center rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-medium tracking-wide text-primary">
+              FAQ
+            </span>
+
+            <h2 className="mt-5 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+              Frequently asked
+              <br className="hidden sm:block" /> questions
+            </h2>
+
+            <p className="mt-4 max-w-sm text-balance text-muted-foreground">
+              Everything you need to know before rolling ProctorAI out to
+              your candidates.
+            </p>
+
+            <div className="mt-8 border-t border-border/60 pt-6">
+              <p className="text-sm text-muted-foreground">
+                Still have questions?{" "}
+                <a
+                  href="#contact"
+                  className="font-medium text-foreground underline underline-offset-4 decoration-border hover:decoration-foreground transition-colors"
+                >
+                  Talk to our team
+                </a>
+              </p>
+            </div>
+          </div>
+
+          {/* Right: accordion */}
+          <Accordion className="w-full">
+            {FAQS.map((faq, i) => (
+              <AccordionItem
+                key={faq.question}
+                value={`item-${i}`}
+                className={cn(
+                  "group border-border/60 py-1.5",
+                  i === 0 && "border-t"
+                )}
+              >
+                <AccordionTrigger
+                  className={cn(
+                    "gap-4 py-5 text-left text-base font-medium text-foreground",
+                    "hover:no-underline",
+                    "[&>svg]:hidden" // hide the default chevron; we render our own
+                  )}
+                >
+                  <span className="flex items-start gap-4">
+                    <span className="mt-0.5 shrink-0 font-mono text-xs text-muted-foreground/60">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span className="text-pretty">{faq.question}</span>
+                  </span>
+                  <Plus
+                    className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-45"
+                    strokeWidth={2}
+                  />
+                </AccordionTrigger>
+                <AccordionContent className="pl-9 pr-8 text-muted-foreground text-pretty">
+                  {faq.answer}
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </div>
       </div>
     </section>
   );

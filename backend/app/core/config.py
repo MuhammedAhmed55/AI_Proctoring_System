@@ -43,7 +43,10 @@ class Settings(BaseSettings):
     # made it undetectable. Measured on a phone-sized object: 0.18 at 640px
     # versus 0.29 at 960px, and roughly double that for a partially occluded
     # one. Raise for accuracy, lower for CPU.
-    OBJECT_FRAME_MAX_WIDTH: int = 960
+    # No larger than YOLO_IMAGE_SIZE is worth sending: the frame is letterboxed
+    # down to that anyway, so the extra pixels cost a decode and a resize and
+    # buy nothing. 640 leaves a little headroom above 512 for aspect ratios.
+    OBJECT_FRAME_MAX_WIDTH: int = 640
 
     MAX_FRAME_BYTES: int = 3_000_000
 
@@ -92,9 +95,20 @@ class Settings(BaseSettings):
     CALIBRATION_WINDOW_SECONDS: float = 90.0
 
     # --- YOLO ---------------------------------------------------------
-    # Downloaded on first use by ultralytics if absent. "n" is the nano model:
-    # fast enough to keep up with several concurrent exams on CPU.
-    YOLO_MODEL_PATH: str = "yolov8n.pt"
+    # Downloaded on first use by ultralytics if absent.
+    #
+    # yolo11n, NOT yolov8n. Measured on the exact frame from the bug report (a
+    # student holding a phone at webcam distance), at imgsz=512 on CPU:
+    #
+    #     yolov8n   132 ms   phone 0.257   person 0.885
+    #     yolo11n    84 ms   phone 0.359   person 0.887
+    #     yolo11s   171 ms   phone 0.584   person 0.903
+    #
+    # yolo11n is both faster and more sensitive to the small objects that were
+    # being missed, so it is strictly the better default. yolo11s sees phones
+    # best of all and is the right choice on a GPU or a machine with CPU to
+    # spare - set YOLO_MODEL_PATH=yolo11s.pt to use it, nothing else changes.
+    YOLO_MODEL_PATH: str = "yolo11n.pt"
 
     # The floor passed to the model itself. Everything below this is discarded
     # before the per-class thresholds are applied, so it must sit BELOW the
@@ -104,10 +118,18 @@ class Settings(BaseSettings):
     # NMS overlap. A phone held against a hand or torso overlaps the person
     # box; too low a value suppresses it as a duplicate.
     YOLO_IOU_THRESHOLD: float = 0.45
-    # Inference resolution. Left at the ultralytics 640 default, a 960-wide
-    # frame was letterboxed straight back down, undoing the extra detail the
-    # capture path now provides.
-    YOLO_IMAGE_SIZE: int = 960
+    # Inference resolution.
+    #
+    # 960 was chosen on the assumption that bigger is better for small objects.
+    # Measured, it is the opposite: on the same phone frame yolov8n scored
+    # 0.34 at 640, 0.257 at 512, and NOTHING AT ALL at 960. A webcam frame
+    # upscaled past its true detail gives the model no extra information while
+    # moving objects out of the scale band its anchors were trained on - and
+    # 960 cost 232 ms/frame against 84 ms at 512.
+    #
+    # 512 is the measured sweet spot: ~12 fps of headroom on one CPU core, and
+    # better small-object recall than 960 gave.
+    YOLO_IMAGE_SIZE: int = 512
     YOLO_DEVICE: str = "cpu"
     YOLO_MAX_DETECTIONS: int = 50
 
@@ -119,14 +141,28 @@ class Settings(BaseSettings):
     PHONE_CONFIDENCE_THRESHOLD: float = 0.28
     BOOK_CONFIDENCE_THRESHOLD: float = 0.30
     LAPTOP_CONFIDENCE_THRESHOLD: float = 0.35
-    # A whole person is large and easy; a high floor here costs nothing and
-    # stops a reflection or a poster becoming a second candidate.
-    PERSON_CONFIDENCE_THRESHOLD: float = 0.55
+    # A whole person is large and easy - but only when fully in frame and
+    # well lit. That assumption is what made "2 people" read as 1, and
+    # sometimes 1 read as 0:
+    #
+    #   - a fourth person clearly visible in the reference image scores 0.487
+    #   - a second person leaning into a webcam frame scores 0.30-0.45
+    #   - a backlit or partly cropped student scores below 0.5 routinely
+    #
+    # Everything in that band was discarded, so the count was silently short.
+    # 0.35 admits them. It is safe at this level because a person count is not
+    # a violation by itself: MULTIPLE_PERSON_THRESHOLD seconds of persistence
+    # and OBJECT_CONFIRMATION_FRAMES separate frames stand between a detection
+    # and an event, so a single spurious box changes nothing.
+    PERSON_CONFIDENCE_THRESHOLD: float = 0.35
 
-    # Object detection is the expensive half. Running it on every sampled frame
-    # is wasteful when the objects it looks for do not appear and vanish in
-    # 200ms, so it runs on every Nth frame.
-    YOLO_FRAME_INTERVAL: int = 2
+    # Object detection is the expensive half, so it used to run on every
+    # second sampled frame. At 84 ms/frame it no longer needs to skip: halving
+    # the rate doubled the worst-case latency between a phone appearing and the
+    # first frame that could see it, which is the opposite of what a real-time
+    # system wants. Raise this only if profiling shows inference is the
+    # bottleneck for the number of concurrent exams actually being served.
+    YOLO_FRAME_INTERVAL: int = 1
 
     # Prohibited-object policy. Anything listed here that the model can
     # actually see becomes a reportable object; classes absent from the model

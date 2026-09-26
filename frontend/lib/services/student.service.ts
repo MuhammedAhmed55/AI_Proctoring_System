@@ -235,6 +235,72 @@ export const studentService = {
   },
 
   /**
+   * The newest few notifications, for the top bar's panel.
+   *
+   * Deliberately not listNotifications(): that reads up to 100 rows for the
+   * notifications page, and the panel shows a window. Ordering and RLS scoping
+   * are identical, so the two surfaces agree on what is newest.
+   */
+  async listRecentNotifications(
+    supabase: SupabaseClient,
+    limit = 8,
+  ): Promise<StudentNotification[]> {
+    const { data, error } = await supabase
+      .from("notifications")
+      .select("id, kind, title, body, link, read_at, created_at")
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error) {
+      // A failure here is not worth failing a page render over: the worst
+      // case is an empty panel, not a broken console.
+      console.error("[studentService.listRecentNotifications]", error.message);
+      return [];
+    }
+    return (data ?? []) as StudentNotification[];
+  },
+
+  /**
+   * How many notifications are waiting, for the topbar's bell.
+   *
+   * head + exact count so nothing is transferred but the number itself; RLS
+   * scopes it to the signed-in recipient exactly as the list read does. A
+   * failure here is not worth failing a page render over, so it degrades to
+   * zero - the worst case is a missing dot, not a broken console.
+   */
+  async countUnreadNotifications(supabase: SupabaseClient): Promise<number> {
+    const { count, error } = await supabase
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .is("read_at", null);
+    if (error) {
+      console.error("[studentService.countUnreadNotifications]", error.message);
+      return 0;
+    }
+    return count ?? 0;
+  },
+
+  /**
+   * Marks everything still unread for the signed-in student.
+   *
+   * No id list, so it cannot be limited by whatever window the caller happens
+   * to be showing. RLS scopes the UPDATE to this recipient and the column
+   * grant below still applies, so the widened WHERE clause does not widen what
+   * a student may touch.
+   */
+  async markAllNotificationsRead(supabase: SupabaseClient): Promise<number> {
+    const { data, error } = await supabase
+      .from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .is("read_at", null)
+      .select("id");
+    if (error) {
+      console.error("[studentService.markAllNotificationsRead]", error.message);
+      throw new AuthServiceError(toFriendlyError(error.message), 400);
+    }
+    return data?.length ?? 0;
+  },
+
+  /**
    * `authenticated` holds a column grant on read_at alone (migration 018), so
    * an UPDATE touching any other column is refused by Postgres before RLS is
    * even consulted.

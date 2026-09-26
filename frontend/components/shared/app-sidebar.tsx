@@ -89,9 +89,18 @@ export function AppSidebar({
     if (isMobile) setOpenMobile(false);
   };
 
+  // The rule between the sidebar and the content is a fraction of the sidebar
+  // border token rather than the token itself: enough to read as an edge, not
+  // enough to read as a frame around a panel.
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader className="border-b border-sidebar-border">
+    <Sidebar collapsible="icon" className="border-r-sidebar-border/50">
+      {/* Still pinned to the shell header height and centred, rather than
+          sized by its contents: collapsed, the sidebar primitive forces
+          SidebarMenuButton to size-8, so a content-sized header would shrink
+          to 48px and the brand would sit at a different height from the top
+          bar's controls. The rule underneath is gone - the brand and the
+          search field now sit on one uninterrupted surface. */}
+      <SidebarHeader className="h-(--shell-header-height) shrink-0 justify-center px-2 py-0">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
@@ -99,12 +108,11 @@ export function AppSidebar({
               tooltip={`ProctorAI ${roleLabel}`}
               render={<Link href={homeHref} onClick={closeOnMobile} />}
             >
-              {/* Tinted, ringed badge instead of a solid brand-color fill —
-                  matches the outlined mark used in the marketing header
-                  rather than the flat filled square the sidebar starts with
-                  out of the box. */}
-              <span className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-b from-primary/15 to-primary/5 text-primary ring-1 ring-primary/20">
-                <BrandIcon className="size-4" strokeWidth={1.75} aria-hidden />
+              {/* A solid, saturated mark. The previous ghosted badge (15%
+                  alpha behind a thin ring) washed out against the sidebar and
+                  left the product with no anchor in its own corner. */}
+              <span className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-raised">
+                <BrandIcon className="size-4" strokeWidth={2} aria-hidden />
               </span>
               <span className="grid flex-1 text-left leading-tight">
                 <span
@@ -113,7 +121,12 @@ export function AppSidebar({
                 >
                   ProctorAI
                 </span>
-                <span className="truncate text-xs text-muted-foreground">{roleLabel}</span>
+                {/* Tracked micro-label rather than a plain subtitle — this is
+                    what reads as a product lockup instead of a name with
+                    something written underneath it. */}
+                <span className="truncate text-[10px] font-medium tracking-[0.12em] text-muted-foreground uppercase">
+                  {roleLabel}
+                </span>
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -165,7 +178,7 @@ export function AppSidebar({
         ))}
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border">
+      <SidebarFooter className="border-t border-sidebar-border/50">
         <SidebarMenu>
           <SidebarMenuItem>
             <UserMenu

@@ -1,17 +1,28 @@
 "use client";
 
 import { AppTopbar } from "@/components/shared/app-topbar";
+import { NotificationMenu } from "@/components/student/notification-menu";
+import { STUDENT_NAV } from "@/components/student/student-sidebar";
+import type { StudentNotification } from "@/lib/types/student";
 
-const TITLES = [
-  { prefix: "/student/subjects", title: "My subjects" },
-  { prefix: "/student/tests", title: "My tests" },
-  { prefix: "/student/results", title: "Results" },
-  { prefix: "/student/notifications", title: "Notifications" },
-  { prefix: "/student/profile", title: "Profile" },
-];
+interface StudentTopbarProps {
+  /** The most recent notifications, read on the server in the layout. */
+  notifications: StudentNotification[];
+  /** Unread across the whole table, which may exceed what the panel shows. */
+  unread: number;
+}
 
-export function StudentTopbar() {
+export function StudentTopbar({ notifications, unread }: StudentTopbarProps) {
   return (
-    <AppTopbar homeHref="/student" homeTitle="Dashboard" titles={TITLES} fallback="Student" />
+    <AppTopbar
+      groups={STUDENT_NAV}
+      actions={
+        <NotificationMenu
+          notifications={notifications}
+          unread={unread}
+          viewAllHref="/student/notifications"
+        />
+      }
+    />
   );
 }

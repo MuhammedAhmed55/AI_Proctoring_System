@@ -1,18 +1,10 @@
 "use client";
 
+import { ADMIN_NAV } from "@/components/admin/admin-sidebar";
 import { AppTopbar } from "@/components/shared/app-topbar";
 
-const TITLES = [
-  { prefix: "/admin/users", title: "Users" },
-  { prefix: "/admin/academic", title: "Academic" },
-  { prefix: "/admin/subjects", title: "Subjects" },
-  { prefix: "/admin/assignments", title: "Assignments" },
-  { prefix: "/admin/audit-logs", title: "Audit logs" },
-  { prefix: "/admin/settings", title: "Settings" },
-];
-
 export function AdminTopbar() {
-  return (
-    <AppTopbar homeHref="/admin" homeTitle="Dashboard" titles={TITLES} fallback="Admin" />
-  );
+  // No notification centre for admins - there is no /admin/notifications
+  // route, and a bell that leads nowhere would be decoration.
+  return <AppTopbar groups={ADMIN_NAV} />;
 }

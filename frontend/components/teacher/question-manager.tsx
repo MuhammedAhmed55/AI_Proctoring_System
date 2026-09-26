@@ -459,6 +459,10 @@ export function QuestionManager({
                         option.isCorrect
                           ? "border-primary/40 bg-primary/10"
                           : "border-input hover:bg-muted",
+                        // The radio inside sets outline-none, so without this
+                        // a keyboard user tabbing through the options to pick
+                        // the correct answer sees no focus at all.
+                        "has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
                       )}
                       title="Mark as the correct answer"
                     >

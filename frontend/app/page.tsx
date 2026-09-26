@@ -11,6 +11,10 @@ import { TestimonialsSection } from "@/components/sections/testimonials-section"
 export default function Home() {
   return (
     <>
+      {/* Turns off the ambient background wash for this route only - see the
+          body::before rule in globals.css. The marketing sections each paint
+          their own background and the wash fought them; the console keeps it. */}
+      <div data-ambient="off" hidden />
       <SiteHeader />
       <main className="flex-1">
         <HeroSection />
@@ -19,7 +23,6 @@ export default function Home() {
         <HowItWorksSection />
         <TestimonialsSection />
         <FaqSection />
-        <CtaSection />
       </main>
       <SiteFooter />
     </>

@@ -25,7 +25,20 @@ const proctoringSchema = z.object({
   ]),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
-const markReadSchema = z.object({ ids: z.array(uuid).max(200) });
+/**
+ * Either a specific list, or everything still unread.
+ *
+ * `all` exists because the top bar's panel holds only the newest few rows: a
+ * button labelled "Mark all read" that silently marked the eight it happened
+ * to be showing would leave the badge lit and look broken. The page's list is
+ * capped at 100 for the same reason.
+ */
+const markReadSchema = z
+  .object({ ids: z.array(uuid).max(200).optional(), all: z.boolean().optional() })
+  .refine((v) => v.all === true || (v.ids?.length ?? 0) > 0, {
+    message: "Provide ids, or all: true",
+    path: ["ids"],
+  });
 
 function errorResponse(error: unknown) {
   if (error instanceof z.ZodError) {
@@ -149,9 +162,13 @@ export const studentController = {
   async markNotificationsRead(request: Request) {
     try {
       const supabase = await guard();
-      const { ids } = markReadSchema.parse(await request.json());
-      await studentService.markNotificationsRead(supabase, ids);
-      return NextResponse.json({ data: { updated: ids.length } });
+      const { ids, all } = markReadSchema.parse(await request.json());
+      if (all) {
+        const updated = await studentService.markAllNotificationsRead(supabase);
+        return NextResponse.json({ data: { updated } });
+      }
+      await studentService.markNotificationsRead(supabase, ids ?? []);
+      return NextResponse.json({ data: { updated: ids?.length ?? 0 } });
     } catch (error) {
       return errorResponse(error);
     }

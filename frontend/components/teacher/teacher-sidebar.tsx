@@ -19,7 +19,7 @@ import type { Profile } from "@/lib/types/auth";
  * only the items differ, so collapse behaviour, active states, the mobile sheet
  * and the footer stay identical across roles.
  */
-const GROUPS: NavGroup[] = [
+export const TEACHER_NAV: NavGroup[] = [
   {
     label: "Teaching",
     items: [
@@ -49,11 +49,11 @@ export function TeacherSidebar({ profile }: { profile: Profile }) {
       homeHref="/teacher"
       roleLabel="Teacher"
       brandIcon={GraduationCap}
-      groups={GROUPS}
+      groups={TEACHER_NAV}
       profile={profile}
       // The same Account rows, repeated in the footer menu where a
       // signed-in user reaches for their own profile.
-      accountItems={GROUPS.find((g) => g.label === "Account")?.items ?? []}
+      accountItems={TEACHER_NAV.find((g) => g.label === "Account")?.items ?? []}
     />
   );
 }

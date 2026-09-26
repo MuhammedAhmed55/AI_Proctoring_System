@@ -14,8 +14,13 @@ import {
 import { AppSidebar, type NavGroup, type NavItem } from "@/components/shared/app-sidebar";
 import type { Profile } from "@/lib/types/auth";
 
-/** Admin navigation. The sidebar itself is shared — see AppSidebar. */
-const GROUPS: NavGroup[] = [
+/**
+ * Admin navigation. The sidebar itself is shared — see AppSidebar.
+ *
+ * Exported because the topbar's search palette resolves against exactly this
+ * list; two hand-kept copies of "where you can go" would drift apart.
+ */
+export const ADMIN_NAV: NavGroup[] = [
   {
     label: "Manage",
     items: [
@@ -44,7 +49,7 @@ export function AdminSidebar({ profile }: { profile: Profile }) {
       homeHref="/admin"
       roleLabel="Administrator"
       brandIcon={ShieldCheck}
-      groups={GROUPS}
+      groups={ADMIN_NAV}
       profile={profile}
       accountItems={ACCOUNT_ITEMS}
     />

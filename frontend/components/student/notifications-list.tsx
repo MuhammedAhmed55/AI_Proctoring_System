@@ -3,57 +3,14 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  BellRing,
-  CheckCheck,
-  CircleCheck,
-  CircleX,
-  Flag,
-  Loader2,
-  MessageSquare,
-} from "lucide-react";
+import { BellRing, CheckCheck, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
+import { KIND_STYLES } from "@/components/student/notification-kinds";
 import type { StudentNotification } from "@/lib/types/student";
 import { cn, formatWhen } from "@/lib/utils";
-
-/**
- * How each kind reads at a glance.
- *
- * A decision on an exam attempt is not the same news as a new test being
- * published, and a student scanning this list should be able to tell them
- * apart before reading a word. Kinds without an entry fall back to the plain
- * unread dot, so a new kind added to the enum degrades rather than crashing.
- */
-const KIND_STYLES: Partial<
-  Record<
-    StudentNotification["kind"],
-    { icon: typeof BellRing; className: string; label: string }
-  >
-> = {
-  TEST_ACCEPTED: {
-    icon: CircleCheck,
-    className: "text-emerald-600 dark:text-emerald-400",
-    label: "Accepted",
-  },
-  TEST_REJECTED: {
-    icon: CircleX,
-    className: "text-destructive",
-    label: "Rejected",
-  },
-  PROCTORING_REVIEW_COMPLETED: {
-    icon: Flag,
-    className: "text-amber-600 dark:text-amber-400",
-    label: "Under review",
-  },
-  TEACHER_FEEDBACK: {
-    icon: MessageSquare,
-    className: "text-sky-600 dark:text-sky-400",
-    label: "Feedback",
-  },
-};
 
 /**
  * Marking as read is the only write a student has on this table, and it is
@@ -68,14 +25,13 @@ export function NotificationsList({ notifications }: { notifications: StudentNot
 
   const unread = notifications.filter((n) => n.read_at === null);
 
-  async function markRead(ids: string[]) {
-    if (ids.length === 0) return;
+  async function markRead(payload: { ids?: string[]; all?: boolean }) {
     setBusy(true);
     try {
       const res = await fetch("/api/student/notifications/read", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids }),
+        body: JSON.stringify(payload),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -112,7 +68,7 @@ export function NotificationsList({ notifications }: { notifications: StudentNot
             variant="outline"
             size="lg"
             disabled={busy || isPending}
-            onClick={() => markRead(unread.map((n) => n.id))}
+            onClick={() => markRead({ all: true })}
             className="gap-1.5"
           >
             {busy || isPending ? (
@@ -181,7 +137,7 @@ export function NotificationsList({ notifications }: { notifications: StudentNot
               {n.link ? (
                 <Link
                   href={n.link}
-                  onClick={() => n.read_at === null && markRead([n.id])}
+                  onClick={() => n.read_at === null && markRead({ ids: [n.id] })}
                   className="flex transition-colors outline-none hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
                 >
                   {body}
@@ -189,7 +145,7 @@ export function NotificationsList({ notifications }: { notifications: StudentNot
               ) : (
                 <button
                   type="button"
-                  onClick={() => n.read_at === null && markRead([n.id])}
+                  onClick={() => n.read_at === null && markRead({ ids: [n.id] })}
                   className="flex w-full transition-colors outline-none hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
                 >
                   {body}

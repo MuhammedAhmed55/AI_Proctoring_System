@@ -1,66 +1,59 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { AppSearch } from "@/components/shared/app-search";
+import type { NavGroup } from "@/components/shared/app-sidebar";
 import { Separator } from "@/components/ui/separator";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-export interface TopbarTitle {
-  /** Route prefix; the longest match wins, so nested routes can be labelled. */
-  prefix: string;
-  title: string;
-}
-
 interface AppTopbarProps {
-  /** Label for the section's index route, matched exactly. */
-  homeHref: string;
-  homeTitle: string;
-  titles: TopbarTitle[];
-  fallback: string;
+  /** This console's nav groups — the same ones its sidebar renders. */
+  groups: NavGroup[];
+  /**
+   * Console-specific controls, placed before the theme toggle. A slot rather
+   * than a list of props, so the shell does not have to know that students
+   * have a notification centre and admins do not.
+   */
+  actions?: ReactNode;
 }
 
 /**
- * Slim top bar: the sidebar toggle, the current section, and the theme control.
- * Identity and sign-out live in the sidebar footer, so this stays out of the
- * way instead of duplicating the navigation.
+ * The console top bar: navigation controls on the left, account-level controls
+ * on the right.
+ *
+ * The sidebar toggle and the search field share one recessed shell, which is
+ * what makes the row read as a single instrument rather than three loose
+ * controls floating on a border.
+ *
+ * Its height still comes from --shell-header-height, the same token the
+ * sidebar's brand block uses, so the two stay on one line as the sidebar
+ * collapses even though neither draws a rule any more.
+ *
+ * No bottom border: the translucent background and the blur already separate
+ * the bar from whatever scrolls beneath it, and a hard rule across the full
+ * width was the heaviest line on the page.
+ *
+ * The breadcrumb that used to sit here is gone. It named the current page for
+ * a third time — the sidebar already marks the active row, and every route
+ * renders its own <PageHeader> title immediately below this bar.
  */
-export function AppTopbar({ homeHref, homeTitle, titles, fallback }: AppTopbarProps) {
-  const pathname = usePathname();
-
-  const isHome = pathname === homeHref;
-
-  // Longest prefix wins, so /teacher/tests/create beats /teacher/tests.
-  const match = titles
-    .filter((entry) => pathname.startsWith(entry.prefix))
-    .sort((a, b) => b.prefix.length - a.prefix.length)[0];
-
-  const title = isHome ? homeTitle : (match?.title ?? fallback);
-
+export function AppTopbar({ groups, actions }: AppTopbarProps) {
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b border-border/60 bg-background/85 px-4 backdrop-blur-lg sm:px-6">
-      {/* 28px is fine with a mouse, but on mobile this is the only way to
-          reach navigation — give it a proper touch target. Rounded + a
-          pressed state so it reads as a real control, not a bare icon. */}
-      <SidebarTrigger className="-ml-1 size-11 rounded-lg transition-all duration-150 hover:bg-muted active:scale-95 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background md:size-7" />
-      <Separator orientation="vertical" className="mr-1 h-4 bg-border/70" />
-
-      {/* Section context, not just the current page — the home label stays
-          visible as a muted crumb so a deep route doesn't lose the section
-          it belongs to. Keyed on pathname so it fades in fresh on navigation
-          instead of just snapping to the new label. */}
-      <div key={pathname} className="flex min-w-0 items-center gap-1.5 text-sm animate-in fade-in duration-200">
-        {!isHome && (
-          <>
-            <span className="truncate text-muted-foreground">{homeTitle}</span>
-            <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/50" aria-hidden />
-          </>
-        )}
-        <span className="truncate font-medium tracking-tight text-foreground/90">{title}</span>
+    <header className="sticky top-0 z-30 flex h-(--shell-header-height) shrink-0 items-center gap-2 bg-background/85 px-3 backdrop-blur-lg sm:gap-3 sm:px-4 lg:px-6">
+      <div className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-xl border border-border/60 bg-muted/40 px-1 transition-colors duration-(--duration-fast) focus-within:border-primary/35 focus-within:bg-muted/60 md:h-10">
+        {/* 32px is right for a mouse and far too small for a thumb, and on
+            mobile this is the only route to navigation. The pseudo-element
+            extends the hit area to ~48px without disturbing the layout it
+            sits in. */}
+        <SidebarTrigger className="relative size-9 shrink-0 rounded-lg after:absolute after:-inset-1.5 after:content-[''] md:size-8 md:after:hidden" />
+        <Separator orientation="vertical" className="mx-0.5 h-5 shrink-0 bg-border/70" />
+        <AppSearch groups={groups} />
       </div>
 
-      <div className="ml-auto flex items-center gap-1 rounded-full border border-border/60 bg-muted/30 p-1 focus-within:ring-2 focus-within:ring-primary/40 focus-within:ring-offset-2 focus-within:ring-offset-background">
+      <div className="flex shrink-0 items-center gap-0.5">
+        {actions}
         <ThemeToggle />
       </div>
     </header>

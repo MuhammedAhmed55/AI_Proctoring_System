@@ -54,6 +54,24 @@ except Exception as exc:  # pragma: no cover - import guard
 #
 # Everything else the model can see is ignored rather than reported: a teacher
 # does not need to know there is a chair in the room.
+# EARBUDS / AIRPODS / HEADPHONES ARE NOT IN THIS DICT, AND CANNOT BE.
+#
+# The pretrained weights are COCO, which has 80 classes and not one of them is
+# an earbud, earphone, headphone, headset or smartwatch - verified against
+# yolo11n.names rather than assumed. No confidence threshold reaches a class
+# the model was never trained to emit, so adding "earbuds" to
+# PROHIBITED_OBJECTS would silently never fire.
+#
+# Two ways to actually get it, neither a config change:
+#
+#   1. An open-vocabulary detector (YOLO-World, YOLOE). These take text
+#      prompts - "earbuds", "wireless earphone" - and need no training. Slower
+#      than yolo11n and the right first experiment.
+#   2. Fine-tune a small YOLO on an earbud dataset and add the class here.
+#
+# Whichever is chosen, this dict and PROHIBITED_OBJECTS are the only things
+# that change; the pipeline, the violation engine and the UI already speak in
+# these labels.
 CLASS_MAP: dict[str, str] = {
     "person": "person",
     "cell phone": "cell_phone",

@@ -252,9 +252,14 @@ export function ExamRunner({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Exam chrome: timer, progress, submit. Sticky so the clock is always
-          visible without hunting for it. */}
-      <header className="sticky top-16 z-20 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card/95 px-4 py-3 backdrop-blur-md">
+      {/* Exam chrome: timer, progress, submit — plus any state the student
+          must act on. Sticky as one block so the clock is always visible, and
+          so a recovery control cannot scroll away from the problem it fixes.
+          The fullscreen banner used to sit outside this: a student who had
+          scrolled to question 8 lost sight of the only button that would put
+          them back in fullscreen, while still accruing the violation. */}
+      <div className="sticky top-(--shell-header-height) z-20 flex flex-col gap-2">
+      <header className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card/95 px-4 py-3 backdrop-blur-md">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h1 className="truncate text-sm font-semibold">{test.title}</h1>
           <p className="truncate text-xs text-muted-foreground">
@@ -289,8 +294,11 @@ export function ExamRunner({
         </Button>
       </header>
 
-      {fullscreenLost && (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm">
+        {fullscreenLost && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm backdrop-blur-md"
+          >
           <AlertTriangle
             className="size-4 shrink-0 text-amber-700 dark:text-amber-400"
             aria-hidden
@@ -309,6 +317,7 @@ export function ExamRunner({
           </Button>
         </div>
       )}
+      </div>
 
       {saveFailed && (
         <div

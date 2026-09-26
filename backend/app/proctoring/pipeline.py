@@ -107,7 +107,14 @@ class ProctoringPipeline:
         # YOLO runs every Nth frame; the last result is carried forward so the
         # violation engine sees a continuous signal rather than one that
         # flickers off on the frames object detection skipped.
-        self._last_objects = ObjectObservation()
+        #
+        # available=False until the first real inference. The default
+        # ObjectObservation() is person_count=0 AND available=True, which is a
+        # confident assertion that nobody is in frame - and it was what every
+        # client saw for the first frames of every exam, and for the whole of
+        # any session where object detection never ran. "Not measured yet" and
+        # "measured, found nobody" must not look the same.
+        self._last_objects = ObjectObservation(available=False)
         # True while the client has asked us to measure the neutral pose.
         # Frames during calibration feed the baseline and produce no events.
         self._calibrating = False
@@ -157,6 +164,18 @@ class ProctoringPipeline:
     def calibration_state(self) -> CalibrationState:
         return self._pose.calibration.state
 
+    def _should_run_objects(self) -> bool:
+        """
+        Whether object detection runs on this frame.
+
+        Frame 1 always runs. The old test was `index % interval == 0`, which
+        with any interval above 1 skipped the FIRST frame - so every session
+        began by reporting the placeholder observation rather than a measured
+        one.
+        """
+        interval = max(1, settings.YOLO_FRAME_INTERVAL)
+        return interval == 1 or (self._frame_index - 1) % interval == 0
+
     # -- the frame loop ------------------------------------------------
     async def process_frame(self, payload: bytes) -> tuple[FrameResult, list[dict]]:
         """
@@ -175,16 +194,38 @@ class ProctoringPipeline:
         face: FaceObservation = await asyncio.to_thread(self._face.analyse, bundle.face)
 
         # --- calibration path: measure, never judge ---------------------
+        #
+        # "Never judge" means no EVENTS. It does not mean no observation: the
+        # person count was hardcoded to 0 here, so for the whole of calibration
+        # - and for the entire session if calibration never reached READY - the
+        # student's own screen read "0 person in frame" while they sat in front
+        # of the camera. That is the reported bug, and it is a display of a
+        # constant rather than a detection failure.
+        #
+        # Object detection is cheap enough to run here too, so the count is
+        # real from the first frame. The violation engine is still not called,
+        # so settling into your chair still cannot produce an event.
         if self._calibrating:
             state = self._pose.calibrate(face.yaw_degrees, face.pitch_degrees)
+            if self._should_run_objects():
+                self._last_objects = await asyncio.to_thread(
+                    self._objects.detect, bundle.objects
+                )
+            calib_objects = self._last_objects
             return (
                 FrameResult(
                     face_detected=face.face_detected,
                     looking_away=False,
                     direction="calibrating",
-                    person_count=0,
+                    person_count=calib_objects.person_count,
+                    objects=[
+                        {"label": o.label, "confidence": round(o.confidence, 3),
+                         "bbox": o.bbox}
+                        for o in calib_objects.objects
+                        if o.label != "person"
+                    ],
                     face_available=face.available,
-                    objects_available=self._objects.available,
+                    objects_available=calib_objects.available,
                     frame_index=self._frame_index,
                     calibration=state.value,
                     calibration_samples=self._pose.calibration.sample_count,
@@ -199,8 +240,7 @@ class ProctoringPipeline:
             self._pose.reset_tracking()
         pose: HeadPoseState = self._pose.update(face.yaw_degrees, face.pitch_degrees)
 
-        run_objects = (self._frame_index % max(1, settings.YOLO_FRAME_INTERVAL)) == 0
-        if run_objects:
+        if self._should_run_objects():
             self._last_objects = await asyncio.to_thread(self._objects.detect, bundle.objects)
         objects = self._last_objects
 

@@ -87,17 +87,19 @@ export function SiteHeader() {
             nativeButton={false}
             variant="ghost"
             size="sm"
-            className="rounded-full"
             render={<Link href="/login" />}
           >
             Log in
           </Button>
 
-          <span className="rounded-full bg-gradient-to-b from-primary/40 to-primary/10 p-px">
+          {/* Radius follows the Button primitive (8px) rather than being pinned
+              here - the hairline wrapper has to match it or it shows as a
+              crescent at the corners. */}
+          <span className="rounded-lg bg-gradient-to-b from-primary/40 to-primary/10 p-px">
             <Button
               nativeButton={false}
               size="sm"
-              className="rounded-full px-4 shadow-sm"
+              className="px-4 shadow-sm"
               render={<Link href="/register" />}
             >
               Sign up
@@ -109,7 +111,7 @@ export function SiteHeader() {
           <ThemeToggle />
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger
-              render={<Button variant="ghost" size="icon" className="rounded-full" aria-label="Open menu" />}
+              render={<Button variant="ghost" size="icon" aria-label="Open menu" />}
             >
               <Menu className="size-5" />
             </SheetTrigger>
@@ -139,12 +141,11 @@ export function SiteHeader() {
                   <Button
                     nativeButton={false}
                     variant="outline"
-                    className="rounded-full"
                     render={<Link href="/login" />}
                   >
                     Log in
                   </Button>
-                  <Button nativeButton={false} className="rounded-full" render={<Link href="/register" />}>
+                  <Button nativeButton={false} render={<Link href="/register" />}>
                     Sign up
                   </Button>
                 </div>

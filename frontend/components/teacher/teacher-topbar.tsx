@@ -1,20 +1,10 @@
 "use client";
 
 import { AppTopbar } from "@/components/shared/app-topbar";
-
-const TITLES = [
-  { prefix: "/teacher/subjects", title: "My subjects" },
-  { prefix: "/teacher/sections", title: "My sections" },
-  { prefix: "/teacher/tests/create", title: "New test" },
-  { prefix: "/teacher/tests", title: "Tests" },
-  { prefix: "/teacher/results", title: "Results" },
-  { prefix: "/teacher/reports", title: "Reports" },
-  { prefix: "/teacher/analytics", title: "Analytics" },
-  { prefix: "/teacher/profile", title: "Profile" },
-];
+import { TEACHER_NAV } from "@/components/teacher/teacher-sidebar";
 
 export function TeacherTopbar() {
-  return (
-    <AppTopbar homeHref="/teacher" homeTitle="Dashboard" titles={TITLES} fallback="Teacher" />
-  );
+  // As with the admin console: no notification route exists for teachers yet,
+  // so no bell is rendered.
+  return <AppTopbar groups={TEACHER_NAV} />;
 }

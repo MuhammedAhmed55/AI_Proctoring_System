@@ -18,7 +18,13 @@
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
+  /* Mapped to --background, not --sidebar. Every theme gives the sidebar its
+     own slightly different surface, and that step is what made it read as a
+     separate boxed panel docked next to the app rather than part of it. The
+     --sidebar-* tokens are left intact and still drive the active row, the
+     ring and the border, so only the flat backdrop is unified - one line,
+     every theme, no palette value edited. */
+  --color-sidebar: var(--background);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -49,6 +55,97 @@
   --radius-4xl: calc(var(--radius) * 2.6);
   --animate-marquee: marquee 30s linear infinite;
   --animate-marquee-reverse: marquee-reverse 30s linear infinite;
+
+  /* -------------------------------------------------------------------
+   * ELEVATION
+   * -------------------------------------------------------------------
+   * Six different raw Tailwind shadows were in use across the app with no
+   * rule about which meant what, which is the single clearest "template"
+   * tell in a dark product: Tailwind's defaults are tuned for dark ink on
+   * white, and on a dark surface a drop shadow is very nearly invisible.
+   *
+   * So elevation here is TWO effects, not one:
+   *   1. a soft shadow, much darker and larger than the light-mode default
+   *   2. a 1px rim of light along the top edge (the inset highlight)
+   *
+   * On dark the rim does most of the work; on light the shadow does. Both
+   * are defined against --shadow-rim / --shadow-ink, which each theme sets
+   * below, so a card written once reads correctly in either mode.
+   *
+   * Scale, by intent rather than by size:
+   *   raised   resting surfaces - cards, table shells, sidebars
+   *   overlay  things floating over the page - dropdowns, popovers, selects
+   *   modal    things that take over the page - dialogs, sheets
+   * ------------------------------------------------------------------- */
+  /* -------------------------------------------------------------------
+   * MOTION
+   * -------------------------------------------------------------------
+   * Was six durations picked ad hoc. Three, chosen by what the motion is
+   * for, and one easing shared by all of them so nothing feels like it
+   * belongs to a different product:
+   *
+   *   fast  120ms  feedback the finger/cursor caused - hover, press
+   *   base  200ms  state the user asked for - tabs, toggles, reveals
+   *   slow  320ms  something entering or leaving the page - dialogs
+   *
+   * The curve leaves immediately and settles softly, which is what makes
+   * an interface feel responsive rather than merely animated. Exits should
+   * use --duration-fast: waiting for something you dismissed feels broken.
+   * ------------------------------------------------------------------- */
+  --ease-entrance: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+}
+
+/* Light: ink is a cool near-black at low alpha; the rim is pure white,
+   barely there, just enough to lift a card off the page. */
+:root {
+  --shadow-rim: oklch(1 0 0 / 0.7);
+  --shadow-ink: oklch(0.18 0.025 225 / 0.1);
+}
+
+/* Dark: the rim carries the elevation and the ink goes almost black, since
+   a light-mode shadow simply disappears against a dark surface. */
+.dark {
+  --shadow-rim: oklch(1 0 0 / 0.06);
+  --shadow-ink: oklch(0 0 0 / 0.5);
+}
+
+/* Declared with @utility rather than as --shadow-* theme keys: inside @theme
+   these produced no utility at all (the class was emitted into the source scan
+   but never generated a rule), so every surface silently kept Tailwind's
+   default shadow. @utility is the explicit mechanism and is verifiable in the
+   compiled CSS. */
+/* Referenced by SidebarContent in components/ui/sidebar.tsx, which shipped
+   with the class but without a definition anywhere - so the sidebar's nav has
+   been showing the raw OS scrollbar whenever it overflows. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility shadow-raised {
+  box-shadow:
+    inset 0 1px 0 0 var(--shadow-rim),
+    0 1px 2px -1px var(--shadow-ink),
+    0 2px 6px -2px var(--shadow-ink);
+}
+
+@utility shadow-overlay {
+  box-shadow:
+    inset 0 1px 0 0 var(--shadow-rim),
+    0 4px 12px -2px var(--shadow-ink),
+    0 12px 28px -8px var(--shadow-ink);
+}
+
+@utility shadow-modal {
+  box-shadow:
+    inset 0 1px 0 0 var(--shadow-rim),
+    0 8px 24px -4px var(--shadow-ink),
+    0 24px 64px -12px var(--shadow-ink);
 }
 
 @keyframes marquee {
@@ -121,6 +218,23 @@
   --chart-4: oklch(0.62 0.18 30);
   --chart-5: oklch(0.55 0.025 220);
   --radius: 0.5rem;
+
+  /* Scrollbars. Two stops rather than one so the thumb has a hover state -
+     a bar that never reacts reads as a painted-on decoration. */
+  --scrollbar-thumb: oklch(0.18 0.025 225 / 0.22);
+  --scrollbar-thumb-hover: oklch(0.18 0.025 225 / 0.38);
+
+  /* The height of the application shell's header row.
+     
+     Read by BOTH the top bar and the sidebar's brand block. They are separate
+     elements in separate stacking positions - the sidebar is fixed, the top
+     bar is sticky inside the inset - so nothing makes their bottom borders
+     line up except agreeing on this number. Previously each measured itself:
+     the top bar was h-16 and the sidebar header was whatever its contents
+     happened to add up to, which was 64px expanded and 48px collapsed. That
+     16px step is the mismatched line. */
+  --shell-header-height: 4rem;
+
   --sidebar: oklch(0.975 0.008 220);
   --sidebar-foreground: oklch(0.18 0.025 225);
   --sidebar-primary: oklch(0.52 0.14 190);
@@ -136,6 +250,16 @@
 }
 
 .dark {
+  /* A dark surface needs a LIGHT thumb; reusing the light theme's dark one
+     would make the bar disappear into the page.
+     
+     Declared in THIS .dark block rather than the elevation one near the top of
+     the file: :root defines the light value between the two, and with equal
+     specificity the later rule wins - so an override placed above it never
+     applied. */
+  --scrollbar-thumb: oklch(1 0 0 / 0.16);
+  --scrollbar-thumb-hover: oklch(1 0 0 / 0.3);
+
   --background: oklch(0.1 0.018 225);
   --foreground: oklch(0.97 0.006 220);
   --card: oklch(0.15 0.025 225);
@@ -678,8 +802,109 @@
   * {
     @apply border-border outline-ring/50;
   }
+
+  /* ---- Scrollbars ------------------------------------------------------
+   *
+   * Styled once, globally, rather than per-component: the default Windows and
+   * Linux bar is a wide opaque chrome-grey trough that reads as part of the
+   * operating system rather than part of the application, and it appeared in
+   * every scrolling surface - dialogs, popovers, tables, the notification
+   * panel. macOS hides its own, which is exactly why this is easy to miss.
+   *
+   * The thumb is themed, the track is transparent, and the visible bar is
+   * inset by a transparent border with background-clip, so it floats in its
+   * gutter instead of filling it edge to edge. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    /* The border is what insets the bar; padding-box keeps the background
+       out from under it, which is what leaves the gutter visible. */
+    border: 3px solid transparent;
+    background-clip: padding-box;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+
   body {
     @apply bg-background text-foreground;
+    min-height: 100svh;
+  }
+
+  /* The ambient wash. One element's worth of paint, no DOM node.
+     Three radials, not one: a single blob reads as a coloured cap on the
+     header, whereas offset sources at different sizes read as light filling
+     the room. The third sits low and opposite so the page does not fade to
+     dead flat below the fold. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -10;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        70rem 48rem at 8% -12%,
+        var(--gradient-from) 0%,
+        transparent 58%
+      ),
+      radial-gradient(
+        60rem 44rem at 96% -4%,
+        var(--gradient-to) 0%,
+        transparent 60%
+      ),
+      radial-gradient(
+        56rem 40rem at 50% 118%,
+        var(--gradient-from) 0%,
+        transparent 62%
+      );
+    /* Tuned by eye against the real page, not guessed. Light needs far less:
+       a tinted white greys off quickly and starts to look soiled rather than
+       lit, where the same value over near-black is invisible. */
+    opacity: 0.1;
+  }
+
+  .dark body::before {
+    opacity: 0.34;
+  }
+
+  /* A gradient is decoration. If someone has asked for less motion and less
+     visual noise, honour it rather than assuming they only meant animation. */
+  @media (prefers-reduced-motion: reduce) {
+    body::before {
+      opacity: 0.05;
+    }
+    .dark body::before {
+      opacity: 0.18;
+    }
+  }
+
+  /* The wash is a CONSOLE treatment. It works there because those pages are
+     large flat panels on one flat fill, and it gives them a room to sit in.
+     The landing page is the opposite: every section already carries its own
+     background, so a second full-viewport tint sat underneath all of them and
+     muddied the lot.
+     
+     Gated on a marker element rather than a class on <body>, because only the
+     root layout renders <body> and it cannot know which route is below it. */
+  body:has([data-ambient="off"])::before {
+    display: none;
   }
   html {
     @apply font-sans;
