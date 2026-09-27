@@ -56,7 +56,7 @@ export function RegisterForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
       {formError && <FormAlert message={formError} />}
 
       <Field
@@ -90,7 +90,7 @@ export function RegisterForm() {
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         error={fieldErrors.password?.[0]}
-        hint="At least 8 characters, with upper and lowercase letters and a number."
+        hint="8+ characters, upper and lowercase, and a number."
         disabled={isSubmitting}
       />
 
@@ -105,7 +105,7 @@ export function RegisterForm() {
         disabled={isSubmitting}
       />
 
-      <Button type="submit" disabled={isSubmitting} className="mt-1 h-11 w-full gap-2 text-sm">
+      <Button type="submit" disabled={isSubmitting} className="mt-2 h-11 w-full gap-2 text-sm">
         {isSubmitting && <Loader2 className="size-4 animate-spin" />}
         {isSubmitting ? "Creating account…" : "Create Account"}
       </Button>

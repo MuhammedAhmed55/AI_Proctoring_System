@@ -120,6 +120,244 @@
 /* Referenced by SidebarContent in components/ui/sidebar.tsx, which shipped
    with the class but without a definition anywhere - so the sidebar's nav has
    been showing the raw OS scrollbar whenever it overflows. */
+/* ---------------------------------------------------------------------
+ * The auth preview's session cycle.
+ *
+ * One 16s timeline divided into four equal 4s phases, matching the real
+ * pipeline: calibrate, monitor, flag, keep evidence. Every element is on the
+ * SAME duration and differs only by animation-delay, so the phases can never
+ * drift apart - which is the failure mode of animating each piece separately.
+ *
+ * --phase-offset shifts the whole sequence, so sign-in and sign-up show the
+ * same system at different moments rather than running in lockstep.
+ * ------------------------------------------------------------------- */
+
+/* Visible for one quarter of the cycle, with a short cross-fade at each end. */
+/* A ticker, not a cross-fade.
+ *
+ * Cross-fading two labels in the same box means that for the length of the
+ * fade BOTH are partially readable, stacked on each other - which is the
+ * ghosted, blurry status text. Here each label slides up and out while the
+ * next slides in from below, inside an overflow-hidden slot, so at the
+ * handover the outgoing label is clipped above the fold and the incoming one
+ * below it. Two are never legible at the same moment. */
+@keyframes auth-slot {
+  0% {
+    opacity: 0;
+    translate: 0 90%;
+  }
+  2%,
+  22% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  26%,
+  100% {
+    opacity: 0;
+    translate: 0 -90%;
+  }
+}
+
+/* The default half of a two-state row: on for the first half of the cycle. */
+@keyframes auth-swap-out {
+  0%,
+  46% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  50%,
+  94% {
+    opacity: 0;
+    translate: 0 -100%;
+  }
+  98%,
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* Its counterpart: on for the second half, once the flag has been raised. */
+@keyframes auth-swap-in {
+  0%,
+  46% {
+    opacity: 0;
+    translate: 0 100%;
+  }
+  50%,
+  94% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  98%,
+  100% {
+    opacity: 0;
+    translate: 0 100%;
+  }
+}
+
+/* Visible from the flag onwards: the detection stays on screen through the
+   evidence phase, because that is what the real engine does - it confirms,
+   then captures, then clears. */
+@keyframes auth-sustain {
+  0%,
+  49% {
+    opacity: 0;
+  }
+  52%,
+  96% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The frame being kept. One short flash at the 75% mark, nothing else. */
+@keyframes auth-capture {
+  0%,
+  74% {
+    opacity: 0;
+  }
+  76% {
+    opacity: 0.5;
+  }
+  80%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The auth column's entrance.
+ *
+ * Staggered by nth-child rather than by hand-placed delay classes, so a page
+ * only has to mark the container and the order falls out of the markup. Under
+ * reduced motion the whole rule is simply never applied, which leaves the
+ * content in its final state - no animation to cancel. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-auth-enter] > * {
+    animation: auth-enter 520ms var(--ease-entrance, cubic-bezier(0.2, 0, 0, 1)) both;
+  }
+  [data-auth-enter] > *:nth-child(1) {
+    animation-delay: 40ms;
+  }
+  [data-auth-enter] > *:nth-child(2) {
+    animation-delay: 110ms;
+  }
+  [data-auth-enter] > *:nth-child(3) {
+    animation-delay: 180ms;
+  }
+  [data-auth-enter] > *:nth-child(4) {
+    animation-delay: 250ms;
+  }
+}
+
+/* Reduced motion for the auth preview.
+ *
+ * Handled here rather than with motion-reduce: utilities because those
+ * elements carry an INLINE animation, and an inline style beats a class. The
+ * static result is the monitoring phase: one status line, all checks green,
+ * no detection box and no capture flash. */
+@media (prefers-reduced-motion: reduce) {
+  [data-auth-cycle] {
+    animation: none !important;
+    /* The ticker leaves elements translated; without this the one kept
+       visible would sit outside its own clipped slot. */
+    translate: none !important;
+  }
+  [data-auth-cycle="off"] {
+    opacity: 0 !important;
+  }
+  [data-auth-phase] {
+    opacity: 0 !important;
+  }
+  [data-auth-phase="1"] {
+    opacity: 1 !important;
+  }
+}
+
+/* The staggered entrance for the form column. */
+@keyframes auth-enter {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* The auth panel's looping "checks running" cycle. One shared timeline with
+   staggered delays per row, so the four checks light up in sequence and reset
+   together instead of drifting out of phase. Every use is behind motion-safe:. */
+@keyframes auth-check {
+  0%,
+  10% {
+    opacity: 0.3;
+    translate: 0 2px;
+  }
+  20%,
+  84% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  96%,
+  100% {
+    opacity: 0.3;
+    translate: 0 2px;
+  }
+}
+
+/* The frame-rate meter under the camera tile. Not a measurement - it is a
+   motion cue that the panel is doing something, and it is labelled as a
+   signal strength bar rather than a number it cannot back up. */
+@keyframes auth-meter {
+  0%,
+  100% {
+    transform: scaleX(0.15);
+  }
+  55% {
+    transform: scaleX(1);
+  }
+}
+
+/* A very slow vertical drift for the panel's ambient wash, so the background
+   is never completely static without ever being distracting. */
+@keyframes auth-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0);
+  }
+}
+
+/* The camera tile's scan sweep on the marketing page. Declared here rather
+   than inline so it is written once and can be reasoned about; every use of it
+   is wrapped in motion-safe:, so it never runs for a reduced-motion visitor. */
+@keyframes sweep {
+  0% {
+    top: 6%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    top: 92%;
+    opacity: 1;
+  }
+  62% {
+    opacity: 0;
+  }
+  100% {
+    top: 6%;
+    opacity: 0;
+  }
+}
+
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {

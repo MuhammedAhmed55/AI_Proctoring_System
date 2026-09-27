@@ -1,22 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Menu } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { cn } from "@/lib/utils";
 
 const NAV_LINKS = [
-  { label: "Features", href: "#features" },
+  { label: "Platform", href: "#platform" },
+  { label: "Proctoring", href: "#proctoring" },
   { label: "How it works", href: "#how-it-works" },
-  { label: "Testimonials", href: "#testimonials" },
-  { label: "FAQ", href: "#faq" },
+  { label: "Security", href: "#security" },
 ];
 
-// A small viewfinder-and-landmark mark, echoing the face-tracking
-// diagram used in the hero, at wordmark scale.
+/**
+ * The viewfinder-and-landmark mark: the same idea the product is built on,
+ * at wordmark scale.
+ */
 function Mark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 20 20" fill="none" className={className} aria-hidden>
@@ -32,121 +35,152 @@ function Mark({ className }: { className?: string }) {
   );
 }
 
-function NavLink({ href, label, onClick }: { href: string; label: string; onClick?: () => void }) {
+/**
+ * Whether the page has left the top.
+ *
+ * Read through useSyncExternalStore rather than an effect that calls setState
+ * on mount: the server and the first client render agree, a reload halfway down
+ * the page starts in the right state, and there is no cascading re-render.
+ */
+function useScrolled() {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener("scroll", onChange, { passive: true });
+      return () => window.removeEventListener("scroll", onChange);
+    },
+    () => window.scrollY > 8,
+    () => false,
+  );
+}
+
+function NavLink({
+  href,
+  label,
+  onClick,
+  className,
+}: {
+  href: string;
+  label: string;
+  onClick?: () => void;
+  className?: string;
+}) {
   return (
     <a
       href={href}
       onClick={onClick}
-      className="rounded-full px-3.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      className={cn(
+        "relative rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors duration-(--duration-fast) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
+        className,
+      )}
     >
       {label}
     </a>
   );
 }
 
+/**
+ * The marketing header.
+ *
+ * Full-width and transparent at the top of the page, settling into a blurred
+ * bar with a hairline once the page moves — so the hero opens on an
+ * uninterrupted surface and the navigation still separates itself from content
+ * scrolling underneath it.
+ *
+ * The floating pill this replaces carried an "All systems live" indicator with
+ * nothing behind it; there is no status page, so it is gone rather than
+ * decorative.
+ */
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const scrolled = useScrolled();
 
   return (
-    <header className="sticky top-0 z-50 w-full px-3 pt-3 sm:px-4 sm:pt-4">
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&display=swap');`}</style>
-
-      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between rounded-2xl border border-border/60 bg-background/70 px-3 shadow-lg shadow-black/[0.03] backdrop-blur-xl sm:px-4">
-        <Link href="/" className="flex shrink-0 items-center gap-2 text-foreground">
-          <span className="flex size-7 items-center justify-center rounded-full border border-border text-primary">
+    <header
+      data-scrolled={scrolled || undefined}
+      className={cn(
+        "sticky top-0 z-50 w-full transition-[background-color,border-color,backdrop-filter] duration-(--duration-base) ease-(--ease-entrance)",
+        "border-b border-transparent",
+        "data-scrolled:border-border/60 data-scrolled:bg-background/80 data-scrolled:backdrop-blur-xl",
+      )}
+    >
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+        <Link
+          href="/"
+          className="flex shrink-0 items-center gap-2 rounded-lg text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Mark className="size-4" />
           </span>
-          <span
-            className="text-[15px] font-semibold tracking-tight"
-            style={{ fontFamily: "'Space Grotesk', ui-sans-serif, system-ui, sans-serif" }}
-          >
-            ProctorAI
-          </span>
+          <span className="text-[15px] font-semibold tracking-tight">ProctorAI</span>
         </Link>
 
-        <nav className="hidden items-center gap-0.5 rounded-full border border-transparent md:flex">
+        <nav className="hidden items-center gap-1 md:flex">
           {NAV_LINKS.map((link) => (
             <NavLink key={link.href} href={link.href} label={link.label} />
           ))}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
-          <div className="flex items-center gap-1.5 rounded-full border border-border/60 px-2.5 py-1 text-xs text-muted-foreground">
-            <span className="relative flex size-1.5">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500/70" />
-              <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
-            </span>
-            All systems live
-          </div>
-
-          <div className="h-5 w-px bg-border" />
-
+        <div className="hidden items-center gap-2 md:flex">
           <ThemeToggle />
-
-          <Button
-            nativeButton={false}
-            variant="ghost"
-            size="sm"
-            render={<Link href="/login" />}
-          >
+          <Button nativeButton={false} variant="ghost" size="sm" render={<Link href="/login" />}>
             Log in
           </Button>
-
-          {/* Radius follows the Button primitive (8px) rather than being pinned
-              here - the hairline wrapper has to match it or it shows as a
-              crescent at the corners. */}
-          <span className="rounded-lg bg-gradient-to-b from-primary/40 to-primary/10 p-px">
-            <Button
-              nativeButton={false}
-              size="sm"
-              className="px-4 shadow-sm"
-              render={<Link href="/register" />}
-            >
-              Sign up
-            </Button>
-          </span>
+          <Button nativeButton={false} size="sm" className="px-3.5" render={<Link href="/register" />}>
+            Get started
+          </Button>
         </div>
 
         <div className="flex items-center gap-1 md:hidden">
           <ThemeToggle />
           <Sheet open={open} onOpenChange={setOpen}>
-            <SheetTrigger
-              render={<Button variant="ghost" size="icon" aria-label="Open menu" />}
-            >
+            <SheetTrigger render={<Button variant="ghost" size="icon" aria-label="Open menu" />}>
               <Menu className="size-5" />
             </SheetTrigger>
             <SheetContent side="right" className="w-72">
               <SheetHeader>
                 <SheetTitle className="flex items-center gap-2">
-                  <span className="flex size-7 items-center justify-center rounded-full border border-border text-primary">
+                  <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                     <Mark className="size-4" />
                   </span>
-                  <span style={{ fontFamily: "'Space Grotesk', ui-sans-serif, system-ui, sans-serif" }}>
-                    ProctorAI
-                  </span>
+                  ProctorAI
                 </SheetTitle>
               </SheetHeader>
+
               <nav className="flex flex-col gap-1 px-4">
                 {NAV_LINKS.map((link) => (
-                  <a
+                  <NavLink
                     key={link.href}
                     href={link.href}
+                    label={link.label}
                     onClick={() => setOpen(false)}
-                    className="rounded-full px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  >
-                    {link.label}
-                  </a>
+                    // Comfortable thumb targets in the sheet, where these are
+                    // the only way to navigate.
+                    className="px-3 py-3 text-base"
+                  />
                 ))}
+                <a
+                  href="#faq"
+                  onClick={() => setOpen(false)}
+                  className="rounded-lg px-3 py-3 text-base text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  FAQ
+                </a>
+
                 <div className="mt-4 flex flex-col gap-2">
                   <Button
                     nativeButton={false}
                     variant="outline"
                     render={<Link href="/login" />}
+                    onClick={() => setOpen(false)}
                   >
                     Log in
                   </Button>
-                  <Button nativeButton={false} render={<Link href="/register" />}>
-                    Sign up
+                  <Button
+                    nativeButton={false}
+                    render={<Link href="/register" />}
+                    onClick={() => setOpen(false)}
+                  >
+                    Get started
                   </Button>
                 </div>
               </nav>

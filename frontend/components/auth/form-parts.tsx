@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 /** Shared field sizing — auth forms use taller controls than the compact app default. */
 const FIELD_CLASS =
-  "h-11 rounded-lg px-3.5 text-sm transition-shadow placeholder:text-muted-foreground/70";
+  "h-11 rounded-lg border-border/80 bg-muted/30 px-3.5 text-sm transition-[color,background-color,border-color,box-shadow] duration-(--duration-fast) placeholder:text-muted-foreground/60 hover:border-border focus-visible:border-primary/60 focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-primary/20 aria-invalid:border-destructive/60 aria-invalid:ring-2 aria-invalid:ring-destructive/15 dark:bg-muted/20";
 
 export function FormAlert({ message }: { message: string }) {
   return (
@@ -33,10 +33,12 @@ interface FieldProps extends Omit<ComponentProps<typeof Input>, "id"> {
 
 export function Field({ id, label, error, hint, optional, className, ...props }: FieldProps) {
   return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id} className="text-foreground/90">
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id} className="text-[13px] font-medium text-foreground">
         {label}
-        {optional && <span className="font-normal text-muted-foreground">Optional</span>}
+        {optional && (
+          <span className="ml-1.5 text-xs font-normal text-muted-foreground">Optional</span>
+        )}
       </Label>
       <Input
         id={id}
@@ -53,27 +55,38 @@ export function Field({ id, label, error, hint, optional, className, ...props }:
   );
 }
 
-export function PasswordField({ id, label, error, hint, ...props }: FieldProps) {
+export function PasswordField({
+  id,
+  label,
+  error,
+  hint,
+  optional,
+  className,
+  ...props
+}: FieldProps) {
   const [visible, setVisible] = useState(false);
 
   return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id} className="text-foreground/90">
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id} className="text-[13px] font-medium text-foreground">
         {label}
+        {optional && (
+          <span className="ml-1.5 text-xs font-normal text-muted-foreground">Optional</span>
+        )}
       </Label>
       <div className="relative">
         <Input
           id={id}
           type={visible ? "text" : "password"}
           aria-invalid={!!error}
-          className={cn(FIELD_CLASS, "pr-11")}
+          className={cn(FIELD_CLASS, "pr-11", className)}
           {...props}
         />
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? "Hide password" : "Show password"}
-          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="absolute inset-y-1 right-1 flex w-9 items-center justify-center rounded-md text-muted-foreground transition-colors duration-(--duration-fast) hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
         </button>

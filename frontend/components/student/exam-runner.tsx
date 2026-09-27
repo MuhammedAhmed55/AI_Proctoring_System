@@ -31,6 +31,18 @@ import { cn } from "@/lib/utils";
 const SYNC_INTERVAL_MS = 30_000;
 
 /**
+ * How long to wait after a blur before deciding what it meant.
+ *
+ * Long enough for visibilitychange to land after the blur it accompanies,
+ * short enough that a genuine switch to another application is recorded while
+ * it is still happening.
+ */
+const BLUR_SETTLE_MS = 150;
+
+/** One departure, one event: collapses the blur/visibilitychange pair. */
+const EVENT_DEDUP_MS = 1000;
+
+/**
  * The running exam.
  *
  * The countdown is rendered locally for smoothness but is NOT the authority:
@@ -161,16 +173,61 @@ export function ExamRunner({
   }, [remaining, submit]);
 
   // --- proctoring listeners -------------------------------------------
+  //
+  // Two different ways of leaving the exam, and they need different tests.
+  //
+  // `visibilitychange` catches switching to another TAB, or minimising. The
+  // document goes hidden, and that is what visibilityState reports.
+  //
+  // `blur` catches leaving the BROWSER - alt-tab to another application, a
+  // click on a second monitor, a screen share taking focus. In that case the
+  // tab is still on screen, so document.visibilityState stays "visible".
+  //
+  // Both listeners used to run the same handler, and that handler only
+  // recorded when visibilityState was "hidden". So the blur listener was
+  // registered, fired, found "visible", and did nothing: a student moving to
+  // another application mid-exam was never recorded at all.
   useEffect(() => {
     if (!config.tab_monitoring) return;
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") recordEvent("TAB_SWITCH");
+
+    let blurTimer: number | undefined;
+    let lastRecordedAt = 0;
+
+    // A single tab switch fires blur AND visibilitychange. Without this the
+    // teacher's timeline would show two entries for one action.
+    const record = (reason: "tab_hidden" | "window_blurred") => {
+      const now = Date.now();
+      if (now - lastRecordedAt < EVENT_DEDUP_MS) return;
+      lastRecordedAt = now;
+      // The existing TAB_SWITCH kind, with the cause in metadata - no new
+      // enum value, so no migration and no API change.
+      recordEvent("TAB_SWITCH", { reason });
     };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") record("tab_hidden");
+    };
+
+    // blur fires BEFORE visibilitychange, so the state is still "visible" at
+    // this instant and the two cases cannot be told apart yet. One frame
+    // later it has settled: still visible means the browser lost focus to
+    // another application; hidden means this was a tab switch, which the
+    // listener above has already recorded.
+    const onBlur = () => {
+      window.clearTimeout(blurTimer);
+      blurTimer = window.setTimeout(() => {
+        if (document.visibilityState === "visible") record("window_blurred");
+      }, BLUR_SETTLE_MS);
+    };
+
     document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("blur", onVisibility);
+    window.addEventListener("blur", onBlur);
     return () => {
+      // Without this, a blur as the attempt is submitted could record an
+      // event against an exam that has already ended.
+      window.clearTimeout(blurTimer);
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("blur", onVisibility);
+      window.removeEventListener("blur", onBlur);
     };
   }, [config.tab_monitoring, recordEvent]);
 

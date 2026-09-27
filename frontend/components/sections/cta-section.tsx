@@ -1,74 +1,73 @@
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 
+import { Container, Section } from "@/components/marketing/primitives";
+import { Reveal } from "@/components/marketing/reveal";
 import { Button } from "@/components/ui/button";
 
+/**
+ * The close.
+ *
+ * One panel, one sentence, one primary action — and a line of honest
+ * expectation-setting underneath it, because registering here does not grant
+ * access. A visitor who signs up expecting an instant dashboard and lands in
+ * "pending approval" has been misled by the button they just pressed.
+ */
 export function CtaSection() {
   return (
-    <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
-      <div className="relative overflow-hidden rounded-3xl bg-[linear-gradient(135deg,var(--cta-start),var(--cta-end))] px-8 py-20 text-center text-primary-foreground shadow-2xl shadow-primary/20 sm:px-16">
-        {/* Radial glow, top right */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,color-mix(in_oklch,white_18%,transparent),transparent_55%)]"
-        />
-        {/* Secondary glow, bottom left, for depth */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,color-mix(in_oklch,white_10%,transparent),transparent_50%)]"
-        />
-        {/* Faint grid texture */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.06]"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, white 1px, transparent 1px), linear-gradient(to bottom, white 1px, transparent 1px)",
-            backgroundSize: "40px 40px",
-            maskImage:
-              "radial-gradient(ellipse at center, black 40%, transparent 80%)",
-          }}
-        />
-        {/* Top border highlight for a glassy edge */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary-foreground/40 to-transparent"
-        />
+    <Section className="pb-16 sm:pb-24">
+      <Container>
+        <Reveal distance="md">
+          <div className="relative overflow-hidden rounded-2xl border border-border/70 bg-card px-6 py-12 text-center shadow-raised sm:px-12 sm:py-16">
+            {/* A single wash, anchored low and centred, so the panel has a
+                light source instead of a printed-on gradient. */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(70% 90% at 50% 115%, color-mix(in oklch, var(--primary) 14%, transparent), transparent 70%)",
+              }}
+            />
 
-        <div className="relative inline-flex items-center gap-1.5 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1 text-xs font-medium tracking-wide backdrop-blur-sm">
-          <ShieldCheck className="size-3.5" strokeWidth={2} />
-          Trusted by exam teams worldwide
-        </div>
+            <div className="relative mx-auto flex max-w-xl flex-col items-center gap-5">
+              <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+                Run the next exam with a record you can defend
+              </h2>
+              <p className="text-muted-foreground text-pretty">
+                Set up your department, schedule a paper, and see exactly what the session produces
+                — the flags, the evidence, and the decision that stays with the teacher.
+              </p>
 
-        <h2 className="relative mt-6 text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
-          Ready to run exams you can actually trust?
-        </h2>
-        <p className="relative mx-auto mt-4 max-w-xl text-primary-foreground/80 text-pretty">
-          Talk to our team and see ProctorAI catch a live violation in under
-          ten minutes.
-        </p>
+              <div className="mt-1 flex flex-col gap-3 sm:flex-row">
+                <Button
+                  size="lg"
+                  nativeButton={false}
+                  render={<Link href="/register" />}
+                  className="gap-2 px-5"
+                >
+                  Create an account
+                  <ArrowRight className="size-4" aria-hidden />
+                </Button>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  nativeButton={false}
+                  render={<Link href="/login" />}
+                  className="px-5"
+                >
+                  Sign in
+                </Button>
+              </div>
 
-        <div className="relative mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Button
-            size="lg"
-            variant="secondary"
-            className="group gap-2 shadow-lg shadow-black/10 transition-transform duration-200 hover:-translate-y-0.5"
-          >
-            Book a demo
-            <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-          </Button>
-          <Button
-            size="lg"
-            variant="outline"
-            className="border-primary-foreground/30 bg-transparent text-primary-foreground transition-colors duration-200 hover:bg-primary-foreground/10 hover:text-primary-foreground"
-          >
-            Talk to sales
-          </Button>
-        </div>
-
-        <p className="relative mt-8 text-xs text-primary-foreground/60">
-          No credit card required · Setup in under a day
-        </p>
-      </div>
-    </section>
+              <p className="text-xs text-muted-foreground">
+                New accounts start in pending approval — an administrator assigns your role before
+                your console opens.
+              </p>
+            </div>
+          </div>
+        </Reveal>
+      </Container>
+    </Section>
   );
 }

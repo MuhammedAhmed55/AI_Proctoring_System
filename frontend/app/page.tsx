@@ -1,13 +1,28 @@
+import { RevealFallback } from "@/components/marketing/reveal";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { CtaSection } from "@/components/sections/cta-section";
 import { FaqSection } from "@/components/sections/faq-section";
-import { FeaturesSection } from "@/components/sections/features-section";
 import { HeroSection } from "@/components/sections/hero-section";
 import { HowItWorksSection } from "@/components/sections/how-it-works-section";
-import { LogosSection } from "@/components/sections/logos-section";
-import { TestimonialsSection } from "@/components/sections/testimonials-section";
+import { ProctoringSection } from "@/components/sections/proctoring-section";
+import { ProductShowcaseSection } from "@/components/sections/product-showcase-section";
+import { RolesSection } from "@/components/sections/roles-section";
+import { SecuritySection } from "@/components/sections/security-section";
 
+/**
+ * The marketing page.
+ *
+ * Ordered as an argument rather than as a feature list: what it is (hero), who
+ * runs it (roles), what it does across a term (showcase), how the watching
+ * actually works (proctoring), the sequence end to end (how it works), what
+ * holds it (security), what it does not do (FAQ), and then the ask.
+ *
+ * Two sections were deleted rather than restyled — a strip of invented
+ * university logos and three fabricated testimonials. Neither could be made
+ * honest, and both were doing the load-bearing credibility work on the old
+ * page.
+ */
 export default function Home() {
   return (
     <>
@@ -15,14 +30,18 @@ export default function Home() {
           body::before rule in globals.css. The marketing sections each paint
           their own background and the wash fought them; the console keeps it. */}
       <div data-ambient="off" hidden />
+      <RevealFallback />
+
       <SiteHeader />
       <main className="flex-1">
         <HeroSection />
-        <LogosSection />
-        <FeaturesSection />
+        <RolesSection />
+        <ProductShowcaseSection />
+        <ProctoringSection />
         <HowItWorksSection />
-        <TestimonialsSection />
+        <SecuritySection />
         <FaqSection />
+        <CtaSection />
       </main>
       <SiteFooter />
     </>
