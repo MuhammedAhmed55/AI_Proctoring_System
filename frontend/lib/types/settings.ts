@@ -12,8 +12,8 @@ export const LIGHT_THEMES = [
   {
     id: "default",
     label: "Clean",
-    description: "Neutral slate with a teal accent",
-    swatches: ["oklch(0.985 0.006 220)", "oklch(0.96 0.01 220)", "oklch(0.52 0.14 190)", "oklch(0.18 0.025 225)"],
+    description: "Warm off-white with an orange accent",
+    swatches: ["oklch(0.982 0.006 75)", "oklch(0.962 0.008 70)", "oklch(0.64 0.19 45)", "oklch(0.2 0.012 60)"],
   },
   {
     id: "ocean",
@@ -51,8 +51,8 @@ export const DARK_THEMES = [
   {
     id: "default",
     label: "Default Dark",
-    description: "Deep slate, teal accent",
-    swatches: ["oklch(0.1 0.018 225)", "oklch(0.15 0.025 225)", "oklch(0.72 0.14 190)", "oklch(0.97 0.006 220)"],
+    description: "Deep charcoal, orange accent",
+    swatches: ["oklch(0.155 0.006 60)", "oklch(0.2 0.007 60)", "oklch(0.7 0.18 48)", "oklch(0.97 0.005 75)"],
   },
   {
     id: "midnight",
@@ -88,7 +88,7 @@ export const ACCENTS = [
   { id: "blue", label: "Blue", swatch: "oklch(0.52 0.16 255)" },
   { id: "violet", label: "Violet", swatch: "oklch(0.52 0.19 295)" },
   { id: "emerald", label: "Emerald", swatch: "oklch(0.52 0.13 158)" },
-  { id: "amber", label: "Amber", swatch: "oklch(0.54 0.14 65)" },
+  { id: "amber", label: "Orange", swatch: "oklch(0.64 0.19 45)" },
   { id: "rose", label: "Rose", swatch: "oklch(0.55 0.19 15)" },
 ] as const;
 

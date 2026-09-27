@@ -432,35 +432,40 @@
  * ===================================================================== */
 
 :root {
-  --background: oklch(0.985 0.006 220);
-  --foreground: oklch(0.18 0.025 225);
+  /* Warm off-white page, pure white surfaces, charcoal type, orange action.
+     The hue sits around 60-75 rather than at 220: the neutrals are warm, so
+     white cards read as lifted off the page instead of merging with it. */
+  --background: oklch(0.982 0.006 75);
+  --foreground: oklch(0.2 0.012 60);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0.025 225);
+  --card-foreground: oklch(0.2 0.012 60);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0.025 225);
-  --primary: oklch(0.52 0.14 190);
-  --primary-foreground: oklch(0.985 0.006 220);
-  --secondary: oklch(0.95 0.018 195);
-  --secondary-foreground: oklch(0.25 0.04 215);
-  --muted: oklch(0.96 0.01 220);
-  --muted-foreground: oklch(0.46 0.025 220);
-  --accent: oklch(0.93 0.03 190);
-  --accent-foreground: oklch(0.25 0.04 215);
-  --destructive: oklch(0.58 0.21 25);
-  --border: oklch(0.9 0.012 220);
-  --input: oklch(0.9 0.012 220);
-  --ring: oklch(0.58 0.14 190);
-  --chart-1: oklch(0.58 0.14 190);
-  --chart-2: oklch(0.65 0.14 195);
-  --chart-3: oklch(0.7 0.15 90);
-  --chart-4: oklch(0.62 0.18 30);
-  --chart-5: oklch(0.55 0.025 220);
+  --popover-foreground: oklch(0.2 0.012 60);
+  --primary: oklch(0.64 0.19 45);
+  --primary-foreground: oklch(0.99 0.004 75);
+  --secondary: oklch(0.955 0.011 70);
+  --secondary-foreground: oklch(0.28 0.018 60);
+  --muted: oklch(0.962 0.008 70);
+  --muted-foreground: oklch(0.52 0.016 65);
+  --accent: oklch(0.945 0.032 60);
+  --accent-foreground: oklch(0.32 0.07 45);
+  /* Semantic, and deliberately NOT the accent: an error that looks like a
+     primary action is worse than an error that clashes. */
+  --destructive: oklch(0.55 0.21 27);
+  --border: oklch(0.9 0.008 70);
+  --input: oklch(0.9 0.008 70);
+  --ring: oklch(0.64 0.19 45);
+  --chart-1: oklch(0.64 0.19 45);
+  --chart-2: oklch(0.72 0.15 62);
+  --chart-3: oklch(0.6 0.12 140);
+  --chart-4: oklch(0.55 0.15 255);
+  --chart-5: oklch(0.55 0.02 70);
   --radius: 0.5rem;
 
   /* Scrollbars. Two stops rather than one so the thumb has a hover state -
      a bar that never reacts reads as a painted-on decoration. */
-  --scrollbar-thumb: oklch(0.18 0.025 225 / 0.22);
-  --scrollbar-thumb-hover: oklch(0.18 0.025 225 / 0.38);
+  --scrollbar-thumb: oklch(0.2 0.012 60 / 0.22);
+  --scrollbar-thumb-hover: oklch(0.2 0.012 60 / 0.38);
 
   /* The height of the application shell's header row.
      
@@ -473,14 +478,14 @@
      16px step is the mismatched line. */
   --shell-header-height: 4rem;
 
-  --sidebar: oklch(0.975 0.008 220);
+  --sidebar: oklch(0.972 0.006 72);
   --sidebar-foreground: oklch(0.18 0.025 225);
-  --sidebar-primary: oklch(0.52 0.14 190);
+  --sidebar-primary: oklch(0.64 0.19 45);
   --sidebar-primary-foreground: oklch(0.985 0.006 220);
-  --sidebar-accent: oklch(0.93 0.03 190);
+  --sidebar-accent: oklch(0.945 0.032 60);
   --sidebar-accent-foreground: oklch(0.25 0.04 215);
-  --sidebar-border: oklch(0.9 0.012 220);
-  --sidebar-ring: oklch(0.58 0.14 190);
+  --sidebar-border: oklch(0.9 0.008 70);
+  --sidebar-ring: oklch(0.64 0.19 45);
 
   /* Default font; overridden by [data-font]. The stack after the variable is
      the fallback used before the webfont loads, or if it fails. */
@@ -498,37 +503,41 @@
   --scrollbar-thumb: oklch(1 0 0 / 0.16);
   --scrollbar-thumb-hover: oklch(1 0 0 / 0.3);
 
-  --background: oklch(0.1 0.018 225);
-  --foreground: oklch(0.97 0.006 220);
-  --card: oklch(0.15 0.025 225);
-  --card-foreground: oklch(0.97 0.006 220);
-  --popover: oklch(0.15 0.025 225);
-  --popover-foreground: oklch(0.97 0.006 220);
-  --primary: oklch(0.72 0.14 190);
-  --primary-foreground: oklch(0.1 0.018 225);
-  --secondary: oklch(0.22 0.025 220);
-  --secondary-foreground: oklch(0.95 0.008 220);
-  --muted: oklch(0.18 0.022 225);
-  --muted-foreground: oklch(0.68 0.025 220);
-  --accent: oklch(0.26 0.035 190);
-  --accent-foreground: oklch(0.95 0.008 220);
-  --destructive: oklch(0.7 0.19 25);
-  --border: oklch(1 0 0 / 11%);
-  --input: oklch(1 0 0 / 13%);
-  --ring: oklch(0.72 0.14 190);
-  --chart-1: oklch(0.72 0.14 190);
-  --chart-2: oklch(0.75 0.12 195);
-  --chart-3: oklch(0.78 0.13 90);
-  --chart-4: oklch(0.72 0.16 30);
-  --chart-5: oklch(0.75 0.02 220);
-  --sidebar: oklch(0.13 0.022 225);
+  /* Not an inversion of the light theme. Deep charcoal page, a genuinely
+     lighter charcoal for surfaces so elevation is visible without a shadow,
+     warm white type, and the SAME orange - lifted slightly, because the light
+     theme's value is too dark to carry against a near-black background. */
+  --background: oklch(0.155 0.006 60);
+  --foreground: oklch(0.97 0.005 75);
+  --card: oklch(0.2 0.007 60);
+  --card-foreground: oklch(0.97 0.005 75);
+  --popover: oklch(0.2 0.007 60);
+  --popover-foreground: oklch(0.97 0.005 75);
+  --primary: oklch(0.7 0.18 48);
+  --primary-foreground: oklch(0.16 0.015 45);
+  --secondary: oklch(0.26 0.008 60);
+  --secondary-foreground: oklch(0.95 0.005 75);
+  --muted: oklch(0.235 0.007 60);
+  --muted-foreground: oklch(0.7 0.012 70);
+  --accent: oklch(0.29 0.035 50);
+  --accent-foreground: oklch(0.95 0.005 75);
+  --destructive: oklch(0.68 0.19 27);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.7 0.18 48);
+  --chart-1: oklch(0.7 0.18 48);
+  --chart-2: oklch(0.78 0.14 62);
+  --chart-3: oklch(0.72 0.13 150);
+  --chart-4: oklch(0.68 0.14 255);
+  --chart-5: oklch(0.75 0.015 70);
+  --sidebar: oklch(0.18 0.006 60);
   --sidebar-foreground: oklch(0.97 0.006 220);
-  --sidebar-primary: oklch(0.72 0.14 190);
+  --sidebar-primary: oklch(0.7 0.18 48);
   --sidebar-primary-foreground: oklch(0.1 0.018 225);
-  --sidebar-accent: oklch(0.26 0.035 190);
+  --sidebar-accent: oklch(0.29 0.035 50);
   --sidebar-accent-foreground: oklch(0.95 0.008 220);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.72 0.14 190);
+  --sidebar-ring: oklch(0.7 0.18 48);
 }
 
 /* ---------------------------------------------------------------------
@@ -908,17 +917,18 @@
 }
 
 :root:not(.dark)[data-accent="amber"] {
-  /* See the amber preset above: L .58 falls just short of AA on white. */
-  --primary: oklch(0.54 0.14 65);
-  --ring: oklch(0.6 0.14 65);
-  --sidebar-primary: oklch(0.54 0.14 65);
-  --sidebar-ring: oklch(0.6 0.14 65);
+  /* Retuned from gold towards a true orange, to match the product's accent.
+     L .64 at this chroma clears AA against white for the button label. */
+  --primary: oklch(0.64 0.19 45);
+  --ring: oklch(0.64 0.19 45);
+  --sidebar-primary: oklch(0.64 0.19 45);
+  --sidebar-ring: oklch(0.64 0.19 45);
 }
 :root.dark[data-accent="amber"] {
-  --primary: oklch(0.76 0.14 65);
-  --ring: oklch(0.76 0.14 65);
-  --sidebar-primary: oklch(0.76 0.14 65);
-  --sidebar-ring: oklch(0.76 0.14 65);
+  --primary: oklch(0.7 0.18 48);
+  --ring: oklch(0.7 0.18 48);
+  --sidebar-primary: oklch(0.7 0.18 48);
+  --sidebar-ring: oklch(0.7 0.18 48);
 }
 
 :root:not(.dark)[data-accent="rose"] {

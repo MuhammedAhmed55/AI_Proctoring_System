@@ -39,8 +39,9 @@ function Mark({ className }: { className?: string }) {
  * Whether the page has left the top.
  *
  * Read through useSyncExternalStore rather than an effect that calls setState
- * on mount: the server and the first client render agree, a reload halfway down
- * the page starts in the right state, and there is no cascading re-render.
+ * on mount: the server and the first client render agree, a reload halfway
+ * down the page starts in the right state, and there is no cascading
+ * re-render.
  */
 function useScrolled() {
   return useSyncExternalStore(
@@ -69,7 +70,7 @@ function NavLink({
       href={href}
       onClick={onClick}
       className={cn(
-        "relative rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors duration-(--duration-fast) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
+        "rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors duration-(--duration-fast) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
         className,
       )}
     >
@@ -79,34 +80,39 @@ function NavLink({
 }
 
 /**
- * The marketing header.
+ * The marketing header: a floating bar rather than a full-width one.
  *
- * Full-width and transparent at the top of the page, settling into a blurred
- * bar with a hairline once the page moves — so the hero opens on an
- * uninterrupted surface and the navigation still separates itself from content
- * scrolling underneath it.
+ * It sits inset from the page edges on its own surface, so the hero opens on
+ * an uninterrupted background and the navigation reads as an object on the
+ * page rather than a band across the top of it.
  *
- * The floating pill this replaces carried an "All systems live" indicator with
- * nothing behind it; there is no status page, so it is gone rather than
- * decorative.
+ * The three regions are a grid, not a flex row with `justify-between`. With
+ * flex, the centre group's position depends on how wide the brand and the
+ * actions happen to be, so it drifts off centre as soon as either changes;
+ * `auto 1fr auto` centres the links against the BAR, which is what makes the
+ * composition hold when the CTA label or the wordmark changes length.
+ *
+ * Elevation, not position, responds to scroll: the bar gains a stronger
+ * shadow and a more opaque surface once the page moves under it.
  */
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const scrolled = useScrolled();
 
   return (
-    <header
-      data-scrolled={scrolled || undefined}
-      className={cn(
-        "sticky top-0 z-50 w-full transition-[background-color,border-color,backdrop-filter] duration-(--duration-base) ease-(--ease-entrance)",
-        "border-b border-transparent",
-        "data-scrolled:border-border/60 data-scrolled:bg-background/80 data-scrolled:backdrop-blur-xl",
-      )}
-    >
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+    <header className="sticky top-0 z-50 px-4 pt-3 sm:px-6 sm:pt-4">
+      <div
+        data-scrolled={scrolled || undefined}
+        className={cn(
+          "mx-auto grid h-14 w-full max-w-5xl grid-cols-[auto_1fr_auto] items-center gap-3 rounded-2xl border px-2.5",
+          "transition-[background-color,border-color,box-shadow] duration-(--duration-base) ease-(--ease-entrance)",
+          "border-border/50 bg-card/80 shadow-raised backdrop-blur-lg",
+          "data-scrolled:border-border/70 data-scrolled:bg-card/95 data-scrolled:shadow-overlay",
+        )}
+      >
         <Link
           href="/"
-          className="flex shrink-0 items-center gap-2 rounded-lg text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="flex shrink-0 items-center gap-2 rounded-lg pl-1.5 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
           <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Mark className="size-4" />
@@ -114,26 +120,43 @@ export function SiteHeader() {
           <span className="text-[15px] font-semibold tracking-tight">ProctorAI</span>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center justify-center gap-0.5 md:flex">
           {NAV_LINKS.map((link) => (
             <NavLink key={link.href} href={link.href} label={link.label} />
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        {/* Empty centre cell on mobile keeps the grid's three regions intact
+            so the actions stay hard right. */}
+        <span className="md:hidden" aria-hidden />
+
+        <div className="flex shrink-0 items-center gap-1">
           <ThemeToggle />
-          <Button nativeButton={false} variant="ghost" size="sm" render={<Link href="/login" />}>
+
+          <Button
+            nativeButton={false}
+            variant="ghost"
+            size="sm"
+            className="hidden md:inline-flex"
+            render={<Link href="/login" />}
+          >
             Log in
           </Button>
-          <Button nativeButton={false} size="sm" className="px-3.5" render={<Link href="/register" />}>
+          <Button
+            nativeButton={false}
+            size="sm"
+            className="hidden px-3.5 md:inline-flex"
+            render={<Link href="/register" />}
+          >
             Get started
           </Button>
-        </div>
 
-        <div className="flex items-center gap-1 md:hidden">
-          <ThemeToggle />
           <Sheet open={open} onOpenChange={setOpen}>
-            <SheetTrigger render={<Button variant="ghost" size="icon" aria-label="Open menu" />}>
+            <SheetTrigger
+              render={
+                <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu" />
+              }
+            >
               <Menu className="size-5" />
             </SheetTrigger>
             <SheetContent side="right" className="w-72">
@@ -158,13 +181,12 @@ export function SiteHeader() {
                     className="px-3 py-3 text-base"
                   />
                 ))}
-                <a
+                <NavLink
                   href="#faq"
+                  label="FAQ"
                   onClick={() => setOpen(false)}
-                  className="rounded-lg px-3 py-3 text-base text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  FAQ
-                </a>
+                  className="px-3 py-3 text-base"
+                />
 
                 <div className="mt-4 flex flex-col gap-2">
                   <Button
