@@ -41,18 +41,26 @@ interface AppTopbarProps {
  */
 export function AppTopbar({ groups, actions }: AppTopbarProps) {
   return (
-    <header className="sticky top-0 z-30 flex h-(--shell-header-height) shrink-0 items-center gap-2 bg-background/85 px-3 backdrop-blur-lg sm:gap-3 sm:px-4 lg:px-6">
-      <div className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-xl border border-border/60 bg-muted/40 px-1 transition-colors duration-(--duration-fast) focus-within:border-primary/35 focus-within:bg-muted/60 md:h-10">
+    <header className="sticky top-0 z-30 flex h-(--shell-header-height) shrink-0 items-center gap-3 bg-background/85 px-4 backdrop-blur-lg sm:px-6 lg:px-8">
+      <div className="flex h-10 w-full max-w-md min-w-0 items-center gap-1 rounded-xl border border-border/60 bg-muted/40 px-1 transition-[border-color,background-color] duration-(--duration-fast) focus-within:border-primary/40 focus-within:bg-muted/60">
         {/* 32px is right for a mouse and far too small for a thumb, and on
             mobile this is the only route to navigation. The pseudo-element
             extends the hit area to ~48px without disturbing the layout it
             sits in. */}
-        <SidebarTrigger className="relative size-9 shrink-0 rounded-lg after:absolute after:-inset-1.5 after:content-[''] md:size-8 md:after:hidden" />
-        <Separator orientation="vertical" className="mx-0.5 h-5 shrink-0 bg-border/70" />
+        <SidebarTrigger className="relative size-8 shrink-0 rounded-lg after:absolute after:-inset-2 after:content-[''] md:after:hidden" />
+        {/* self-center, because the Separator primitive sets
+            data-vertical:self-stretch. align-self: stretch only stretches an
+            item whose cross size is auto - with an explicit h-5 it instead
+            behaves like flex-start, so the divider sat against the top of the
+            shell rather than in the middle of it. */}
+        <Separator
+          orientation="vertical"
+          className="mx-0.5 h-5 shrink-0 self-center bg-border/70 data-vertical:self-center"
+        />
         <AppSearch groups={groups} />
       </div>
 
-      <div className="flex shrink-0 items-center gap-0.5">
+      <div className="ml-auto flex shrink-0 items-center gap-0.5">
         {actions}
         <ThemeToggle />
       </div>

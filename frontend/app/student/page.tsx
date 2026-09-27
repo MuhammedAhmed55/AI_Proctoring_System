@@ -49,7 +49,7 @@ export default async function StudentDashboardPage() {
         description="Your exams, results, and anything that needs your attention."
       />
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
           label="Live now"
           value={stats.live}
@@ -71,6 +71,13 @@ export default async function StudentDashboardPage() {
           icon={FileBarChart}
           hint="Marked and ready to review"
           href="/student/results"
+        />
+        <MetricCard
+          label="Completed"
+          value={stats.completed}
+          icon={ClipboardCheck}
+          hint="Submitted, including auto-submitted"
+          href="/student/tests"
         />
       </section>
 

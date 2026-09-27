@@ -64,7 +64,7 @@ export default async function TeacherDashboardPage() {
         }
       />
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
           label="Assigned subjects"
           value={stats.subjects}
@@ -83,13 +83,20 @@ export default async function TeacherDashboardPage() {
           label="Students"
           value={stats.students}
           icon={Users}
+          hint="Enrolled across your subjects and sections"
+          href="/teacher/sections"
+        />
+        <MetricCard
+          label="Live now"
+          value={stats.live}
+          icon={MonitorPlay}
           highlight={stats.live > 0}
           hint={
             stats.live > 0
-              ? `${stats.live} ${stats.live === 1 ? "test is" : "tests are"} live right now`
-              : "Enrolled across your subjects and sections"
+              ? "Running right now across your sections"
+              : "Nothing running at the moment"
           }
-          href="/teacher/sections"
+          href="/teacher/tests"
         />
       </section>
 

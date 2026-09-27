@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { adminService } from "@/lib/services/admin.service";
 import { ActivityList } from "@/components/admin/activity-list";
 import { MetricCard } from "@/components/shared/metric-card";
+import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/shared/page-header";
 import { RecentUsers } from "@/components/admin/recent-users";
 import { Section } from "@/components/shared/section";
@@ -37,7 +38,15 @@ export default async function AdminDashboardPage() {
         description="Platform overview and the most recent administrative activity."
       />
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Column count follows the card count, so the fourth card joins the
+          row instead of wrapping onto a line of its own - and the three-card
+          steady state still fills the width rather than leaving a hole. */}
+      <section
+        className={cn(
+          "grid gap-4 sm:grid-cols-2",
+          enrollmentIssues > 0 ? "lg:grid-cols-4" : "lg:grid-cols-3",
+        )}
+      >
         <MetricCard
           label="Total students"
           value={stats.total_students}

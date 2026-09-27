@@ -29,6 +29,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/shared/user-avatar";
+import { cn } from "@/lib/utils";
 import type { Profile } from "@/lib/types/auth";
 
 export interface NavItem {
@@ -136,7 +137,7 @@ export function AppSidebar({
       <SidebarContent>
         {groups.map((group) => (
           <SidebarGroup key={group.label}>
-            <SidebarGroupLabel className="text-[11px] font-medium tracking-wide text-sidebar-foreground/45">
+            <SidebarGroupLabel className="px-2 text-[10px] font-semibold tracking-[0.14em] text-sidebar-foreground/40 uppercase">
               {group.label}
             </SidebarGroupLabel>
             <SidebarGroupContent>
@@ -148,8 +149,22 @@ export function AppSidebar({
                       <SidebarMenuButton
                         isActive={active}
                         tooltip={item.label}
-                        // Comfortable touch height in the mobile sheet, compact on desktop.
-                        className={`h-11 md:h-8 ${active ? "font-medium" : ""}`}
+                        // Comfortable touch height in the mobile sheet,
+                        // compact on desktop.
+                        //
+                        // The active row is an orange-tinted surface with an
+                        // inset bar on its leading edge, rather than the
+                        // primitive's flat accent block. The bar is what makes
+                        // the selection readable at a glance down the column -
+                        // a tint alone has to be compared against its
+                        // neighbours to be seen.
+                        className={cn(
+                          "relative h-11 md:h-8",
+                          active &&
+                            "font-medium data-active:bg-primary/10 data-active:text-foreground " +
+                              "before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 " +
+                              "before:rounded-full before:bg-primary before:content-['']",
+                        )}
                         render={
                           <Link
                             href={item.href}
