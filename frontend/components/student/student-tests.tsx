@@ -7,6 +7,7 @@ import { CalendarClock, Clock, FileQuestion, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SegmentedTabPanel, SegmentedTabs } from "@/components/shared/segmented-tabs";
+import { CompletedTestsTable } from "@/components/student/completed-tests-table";
 import { TestStatusBadge } from "@/components/teacher/test-status-badge";
 import { testAction, type StudentTest } from "@/lib/types/student";
 import { formatDateTime, formatUntil } from "@/lib/utils";
@@ -68,7 +69,19 @@ export function StudentTests({
       <SegmentedTabs tabs={TABS} value={tab} onChange={setTab} aria-label="Test status" />
 
       <SegmentedTabPanel id={tab}>
-        {rows.length === 0 ? (
+        {/*
+          Completed tests are a table; upcoming and live stay as cards.
+          
+          The split is not cosmetic. An upcoming or live test is a thing to
+          act on - the card exists to carry "Start now" and how long is left,
+          and there are rarely more than a handful. A completed test is a
+          record: a date, a score, nothing to do. Records are read down a
+          column and compared, they accumulate over a term, and they are what
+          pagination is for.
+        */}
+        {tab === "completed" ? (
+          <CompletedTestsTable tests={rows} />
+        ) : rows.length === 0 ? (
           <EmptyState
             icon={CalendarClock}
             title={empty[tab].title}
