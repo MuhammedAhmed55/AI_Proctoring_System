@@ -2,14 +2,15 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Flag, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, Flag, Loader2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
   DECISION_LABELS,
-  DECISION_STYLES,
+  DECISION_TEXT_STYLES,
   type AttemptDecision,
   type AttemptReview,
   type AttemptStatus,
@@ -53,6 +54,10 @@ const MAX_COMMENTS = 4000;
  * ownership from auth.uid() and writes an audit-log entry in the same
  * transaction — so a decision cannot be recorded without a trace of who made
  * it.
+ *
+ * The three options are the one place on this page where a bordered card is
+ * the right answer: they are a choice being made, not information being read,
+ * and the selected one has to be obvious at a glance from across the row.
  */
 export function AttemptDecisionForm({
   attemptId,
@@ -108,24 +113,24 @@ export function AttemptDecisionForm({
 
   if (!submitted) {
     return (
-      <div className="rounded-lg border border-dashed border-border px-5 py-8 text-center">
-        <p className="text-sm text-muted-foreground text-pretty">
-          This attempt is still in progress. A decision can be recorded once it has been
-          submitted.
-        </p>
-      </div>
+      <EmptyState
+        icon={Clock}
+        title="This attempt is still in progress"
+        description="A decision can be recorded once it has been submitted."
+        variant="block"
+      />
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex max-w-3xl flex-col gap-8">
       {review && (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-l-2 border-border py-1 pl-4">
+          <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
+            Current decision
+          </span>
           <span
-            className={cn(
-              "rounded-full px-2.5 py-1 text-xs font-medium",
-              DECISION_STYLES[review.decision],
-            )}
+            className={cn("text-sm font-semibold", DECISION_TEXT_STYLES[review.decision])}
           >
             {DECISION_LABELS[review.decision]}
           </span>
@@ -139,11 +144,7 @@ export function AttemptDecisionForm({
         <legend className="mb-1 text-sm font-semibold">
           Your decision on {studentName}&apos;s attempt
         </legend>
-        <div
-          role="radiogroup"
-          aria-label="Decision"
-          className="grid gap-3 sm:grid-cols-3"
-        >
+        <div role="radiogroup" aria-label="Decision" className="grid gap-3 sm:grid-cols-3">
           {OPTIONS.map((option) => {
             const Icon = option.icon;
             const active = decision === option.value;
@@ -156,12 +157,13 @@ export function AttemptDecisionForm({
                 disabled={disabled}
                 onClick={() => setDecision(option.value)}
                 className={cn(
-                  "flex h-full flex-col items-start gap-2 rounded-lg border p-4 text-left transition-colors",
+                  "flex h-full flex-col items-start gap-2 rounded-xl border p-4 text-left",
+                  "transition-[border-color,background-color,box-shadow] duration-(--duration-base) ease-(--ease-entrance)",
                   "outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                   "disabled:cursor-not-allowed disabled:opacity-60",
                   active
                     ? "border-primary bg-primary/5 ring-1 ring-primary"
-                    : "border-border hover:border-primary/40",
+                    : "border-border/70 hover:border-primary/40 hover:bg-muted/40",
                 )}
               >
                 <span className="flex items-center gap-2 text-sm font-semibold">
@@ -171,7 +173,7 @@ export function AttemptDecisionForm({
                   />
                   {DECISION_LABELS[option.value]}
                 </span>
-                <span className="text-xs text-muted-foreground text-pretty">
+                <span className="text-xs leading-relaxed text-muted-foreground text-pretty">
                   {option.description}
                 </span>
               </button>
@@ -207,7 +209,7 @@ export function AttemptDecisionForm({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 border-t border-border/70 pt-6">
         <Button onClick={save} disabled={disabled || !decision || unchanged}>
           {busy || isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
           {review ? "Update decision" : "Record decision"}

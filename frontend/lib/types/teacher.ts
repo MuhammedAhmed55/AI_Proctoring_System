@@ -309,3 +309,14 @@ export const DECISION_STYLES: Record<AttemptDecision, string> = {
   REJECTED: "bg-destructive/12 text-destructive",
   FLAGGED: "bg-amber-500/12 text-amber-700 dark:text-amber-400",
 };
+
+/**
+ * The same three colours without the tint, for the one place a decision is set
+ * as a headline rather than a pill. A pill at display size stops reading as a
+ * status and starts reading as a button.
+ */
+export const DECISION_TEXT_STYLES: Record<AttemptDecision, string> = {
+  ACCEPTED: "text-emerald-700 dark:text-emerald-400",
+  REJECTED: "text-destructive",
+  FLAGGED: "text-amber-700 dark:text-amber-400",
+};
