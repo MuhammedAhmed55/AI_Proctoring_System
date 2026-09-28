@@ -28,6 +28,10 @@ const OPTIONS = [
  * act. Advancing on click would mean the selected state existed for one frame,
  * and a keyboard user arrowing through the list would be thrown to the next
  * step before reaching the second option.
+ *
+ * Side by side from `sm`, stacked below it. Two choices presented as a pair
+ * read as a decision between equals; stacked, the first looks like the default
+ * and the second like an afterthought.
  */
 export function RoleStep({
   value,
@@ -55,7 +59,7 @@ export function RoleStep({
       role="radiogroup"
       aria-label="Your role"
       onKeyDown={handleKeyDown}
-      className="flex flex-col gap-3"
+      className="grid gap-3 sm:grid-cols-2"
     >
       {OPTIONS.map((option) => {
         const Icon = option.icon;
@@ -72,16 +76,33 @@ export function RoleStep({
             tabIndex={selected || (value === null && option.role === "STUDENT") ? 0 : -1}
             onClick={() => onChange(option.role)}
             className={cn(
-              "group relative flex w-full items-start gap-4 rounded-xl border p-4 text-left transition-colors duration-150",
+              "group relative flex flex-col items-start gap-3 rounded-xl border p-5 text-left",
+              "transition-[border-color,background-color,box-shadow] duration-(--duration-base) ease-(--ease-entrance)",
               "outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
               selected
-                ? "border-primary bg-primary/5"
+                ? "border-primary bg-primary/5 shadow-raised"
                 : "border-border hover:border-primary/40 hover:bg-muted/40",
             )}
           >
+            {/* Reserved space, not conditional rendering — a tick that appears
+                from nothing shifts the layout beside it. */}
+            <span
+              aria-hidden
+              className={cn(
+                "absolute top-4 right-4 flex size-5 items-center justify-center rounded-full border",
+                "transition-[opacity,scale,background-color,border-color] duration-(--duration-base) ease-(--ease-entrance)",
+                selected
+                  ? "scale-100 border-primary bg-primary text-primary-foreground opacity-100"
+                  : "scale-75 border-border opacity-0",
+              )}
+            >
+              <Check className="size-3" strokeWidth={3} />
+            </span>
+
             <span
               className={cn(
-                "flex size-10 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150",
+                "flex size-11 shrink-0 items-center justify-center rounded-xl border",
+                "transition-colors duration-(--duration-base)",
                 selected
                   ? "border-primary/40 bg-primary/10 text-primary"
                   : "border-border bg-muted/50 text-muted-foreground group-hover:text-foreground",
@@ -90,25 +111,11 @@ export function RoleStep({
               <Icon className="size-5" strokeWidth={1.75} aria-hidden />
             </span>
 
-            <span className="flex min-w-0 flex-1 flex-col gap-1 pt-0.5">
-              <span className="text-sm font-semibold">{option.title}</span>
-              <span className="text-xs text-muted-foreground text-pretty">
+            <span className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-[15px] font-semibold">{option.title}</span>
+              <span className="text-xs leading-relaxed text-muted-foreground text-pretty">
                 {option.description}
               </span>
-            </span>
-
-            {/* Reserved space, not conditional rendering — a tick that appears
-                from nothing shifts the text beside it. */}
-            <span
-              aria-hidden
-              className={cn(
-                "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border transition-all duration-150",
-                selected
-                  ? "scale-100 border-primary bg-primary text-primary-foreground"
-                  : "scale-90 border-border opacity-0",
-              )}
-            >
-              <Check className="size-3" strokeWidth={3} />
             </span>
           </button>
         );

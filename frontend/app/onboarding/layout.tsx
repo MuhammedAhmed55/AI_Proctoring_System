@@ -22,21 +22,30 @@ export default function OnboardingLayout({ children }: { children: React.ReactNo
   return (
     <div className="relative flex min-h-full flex-1 flex-col">
       {/*
-        One very faint pool of light behind the card, and nothing else. The
-        brief asked for texture that is "barely noticeable"; anything stronger
-        competes with the form, which is the only thing on this page that
-        matters.
-      */}
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(60rem_40rem_at_50%_-10%,var(--primary),transparent_70%)] opacity-[0.05] dark:opacity-[0.07]"
-      />
+        The same opt-out the landing page and the auth routes use - see the
+        body::before rule in globals.css.
 
-      <header className="border-b border-border/60">
-        <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between px-5 sm:px-8">
+        This route was the only one that did NOT carry it, so it was getting
+        the global three-radial ambient wash (tinted with --gradient-from /
+        --gradient-to, hence the teal, orange and blue zones) AND a second
+        wash of its own on top. Two background systems stacked on one page.
+        Removing both leaves the flat --background surface every other public
+        route already sits on.
+      */}
+      <div data-ambient="off" hidden />
+
+      {/*
+        Transparent, matching the auth routes: no bar, no fill, no rule. The
+        controls read as floating over the page rather than as a navbar with
+        the page starting underneath it. Kept in flow rather than absolutely
+        placed, because onboarding scrolls - the auth pages can float theirs
+        because the form is centred and the page never moves.
+      */}
+      <header>
+        <div className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between px-5 sm:px-8">
           <Link
             href="/"
-            className="flex items-center gap-2 rounded-md text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex items-center gap-2 rounded-lg text-sm font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <ShieldCheck className="size-5 text-primary" aria-hidden />
             <span>ProctorAI</span>
@@ -53,7 +62,7 @@ export default function OnboardingLayout({ children }: { children: React.ReactNo
         on a laptop — the academic step is six fields and simply does not fit
         in a viewport-height container.
       */}
-      <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-10 sm:px-8 sm:py-14">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-10 sm:px-8 sm:py-14">
         {children}
       </main>
     </div>

@@ -11,6 +11,11 @@ import { Button } from "@/components/ui/button";
  * Having one shell rather than each step drawing its own is what keeps the
  * spacing identical from screen to screen — the thing that makes a wizard feel
  * like one flow instead of four pages.
+ *
+ * The navigation sits on its own tinted bar at the foot of the card rather
+ * than floating under it. On a long step the buttons then arrive as the end of
+ * the card instead of as two controls adrift on the page, and Back and
+ * Continue land in exactly the same place on every screen.
  */
 export function StepShell({
   stepNumber,
@@ -41,30 +46,37 @@ export function StepShell({
   hideNext?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1.5">
-        <p className="text-xs font-medium text-muted-foreground tabular-nums">
-          Step {stepNumber} of {stepCount}
-        </p>
-        <h1 className="text-xl font-semibold tracking-tight text-balance sm:text-2xl">
-          {title}
-        </h1>
-        <p className="text-sm text-muted-foreground text-pretty">{description}</p>
-      </header>
+    <div className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-raised">
+      <div className="flex flex-col gap-6 p-6 sm:p-8">
+        <header className="flex flex-col gap-2">
+          <p className="font-mono text-[11px] font-medium tracking-[0.14em] text-primary uppercase tabular-nums">
+            Step {stepNumber} of {stepCount}
+          </p>
+          <h1 className="text-xl font-semibold tracking-tight text-balance sm:text-[1.6rem]">
+            {title}
+          </h1>
+          <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
+            {description}
+          </p>
+        </header>
 
-      {children}
+        {children}
+      </div>
 
       {(onBack || !hideNext) && (
-        <div className="flex items-center justify-between gap-3 border-t border-border pt-5">
+        <div className="flex items-center justify-between gap-3 border-t border-border/60 bg-muted/30 px-6 py-4 sm:px-8">
           {onBack ? (
             <Button
               type="button"
               variant="ghost"
               onClick={onBack}
               disabled={submitting}
-              className="gap-1.5"
+              className="group/back gap-1.5"
             >
-              <ArrowLeft className="size-4" aria-hidden />
+              <ArrowLeft
+                className="size-4 transition-transform duration-(--duration-fast) group-hover/back:-translate-x-0.5"
+                aria-hidden
+              />
               {backLabel}
             </Button>
           ) : (
@@ -78,11 +90,16 @@ export function StepShell({
               type="button"
               onClick={onNext}
               disabled={submitting || nextDisabled}
-              className="gap-1.5"
+              className="group/next gap-1.5"
             >
               {submitting && <Loader2 className="size-4 animate-spin" aria-hidden />}
               {nextLabel}
-              {!submitting && <ArrowRight className="size-4" aria-hidden />}
+              {!submitting && (
+                <ArrowRight
+                  className="size-4 transition-transform duration-(--duration-fast) group-hover/next:translate-x-0.5"
+                  aria-hidden
+                />
+              )}
             </Button>
           )}
         </div>

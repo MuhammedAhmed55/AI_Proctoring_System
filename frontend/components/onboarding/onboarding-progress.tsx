@@ -6,12 +6,12 @@ import type { StepDefinition } from "@/components/onboarding/onboarding-steps";
 import { cn } from "@/lib/utils";
 
 /**
- * The stepper.
+ * The stepper, in two orientations.
  *
- * Compact by design: a rail of small numbered dots with connectors that fill
- * as you advance. Labels are hidden below `sm` — on a phone the "Step 2 of 4"
- * line above the title carries that job, and four labels on a 375px screen
- * either wrap into three lines or truncate to nothing useful.
+ * Vertical from `lg` up, where it sits beside the form as a standing table of
+ * contents: the whole journey is visible at once, so "three more screens after
+ * this" is answered without counting dots. Horizontal below that, where a
+ * column of four labels would eat a third of a phone screen.
  *
  * Completed steps are clickable so someone can jump back to fix one thing.
  * Steps ahead are not: they have not been validated yet, and letting a person
@@ -22,14 +22,18 @@ export function OnboardingProgress({
   steps,
   currentIndex,
   onStepSelect,
+  orientation = "horizontal",
 }: {
   steps: StepDefinition[];
   currentIndex: number;
   onStepSelect?: (index: number) => void;
+  orientation?: "horizontal" | "vertical";
 }) {
+  const vertical = orientation === "vertical";
+
   return (
     <nav aria-label="Onboarding progress">
-      <ol className="flex items-center">
+      <ol className={cn(vertical ? "flex flex-col" : "flex items-center")}>
         {steps.map((step, index) => {
           const done = index < currentIndex;
           const active = index === currentIndex;
@@ -39,59 +43,82 @@ export function OnboardingProgress({
           const marker = (
             <span
               className={cn(
-                "flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-medium tabular-nums transition-colors duration-200",
+                "relative flex size-7 shrink-0 items-center justify-center rounded-full border text-[11px] font-medium tabular-nums",
+                "transition-[background-color,border-color,color,box-shadow] duration-(--duration-base) ease-(--ease-entrance)",
                 done && "border-primary bg-primary text-primary-foreground",
-                active && "border-primary text-primary",
+                // A ring rather than a fill: the active step is where you are,
+                // not something you have finished, and filling it the same way
+                // as a completed step says the opposite.
+                active && "border-primary text-primary ring-4 ring-primary/15",
                 !done && !active && "border-border text-muted-foreground",
               )}
             >
-              {done ? <Check className="size-3" strokeWidth={3} aria-hidden /> : index + 1}
+              {done ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : index + 1}
             </span>
           );
 
           const label = (
             <span
               className={cn(
-                "hidden text-xs font-medium whitespace-nowrap transition-colors duration-200 sm:inline",
-                active ? "text-foreground" : "text-muted-foreground",
+                "text-xs font-medium whitespace-nowrap transition-colors duration-(--duration-base)",
+                !vertical && "hidden sm:inline",
+                active ? "text-foreground" : done ? "text-muted-foreground" : "text-muted-foreground/60",
               )}
             >
               {step.label}
             </span>
           );
 
+          const body = (
+            <>
+              {marker}
+              {label}
+            </>
+          );
+
           return (
             <li
               key={step.id}
-              className={cn("flex items-center gap-2", !isLast && "flex-1")}
+              className={cn(
+                vertical ? "flex flex-col" : "flex items-center gap-2",
+                !vertical && !isLast && "flex-1",
+              )}
               aria-current={active ? "step" : undefined}
             >
               {canJump ? (
                 <button
                   type="button"
                   onClick={() => onStepSelect(index)}
-                  className="flex items-center gap-2 rounded-full outline-none transition-opacity hover:opacity-80 focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="flex items-center gap-3 rounded-full text-left outline-none transition-opacity hover:opacity-75 focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
-                  {marker}
-                  {label}
+                  {body}
                   <span className="sr-only">Go back to {step.label}</span>
                 </button>
               ) : (
-                <span className="flex items-center gap-2">
-                  {marker}
-                  {label}
-                </span>
+                <span className={cn("flex items-center", vertical ? "gap-3" : "gap-2")}>{body}</span>
               )}
 
-              {!isLast && (
-                <span
-                  aria-hidden
-                  className={cn(
-                    "h-px min-w-3 flex-1 transition-colors duration-300",
-                    done ? "bg-primary" : "bg-border",
-                  )}
-                />
-              )}
+              {!isLast &&
+                (vertical ? (
+                  // The rail is inset to sit under the marker's centre, so the
+                  // column reads as one line threaded through the steps rather
+                  // than as separate rows.
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "my-1 ml-[13px] h-6 w-px transition-colors duration-(--duration-slow)",
+                      done ? "bg-primary" : "bg-border",
+                    )}
+                  />
+                ) : (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "mx-1 h-px min-w-3 flex-1 transition-colors duration-(--duration-slow)",
+                      done ? "bg-primary" : "bg-border",
+                    )}
+                  />
+                ))}
             </li>
           );
         })}

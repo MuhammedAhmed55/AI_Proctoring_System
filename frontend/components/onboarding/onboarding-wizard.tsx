@@ -26,6 +26,7 @@ import { StepShell } from "@/components/onboarding/step-shell";
 import { SuccessStep } from "@/components/onboarding/success-step";
 import { onboardingSchema } from "@/lib/validators/onboarding.validators";
 import type { RequestedRole } from "@/lib/types/auth";
+import { cn } from "@/lib/utils";
 
 /**
  * The onboarding wizard.
@@ -60,6 +61,10 @@ export function OnboardingWizard({ sections }: { sections: OnboardingSection[] }
 
   const [role, setRole] = useState<RequestedRole | null>(null);
   const [index, setIndex] = useState(0);
+  // Which way the last move went, purely so the step can animate in from the
+  // side it came from. Going back used to slide in from the right exactly like
+  // going forward, which reads as another new screen rather than as a return.
+  const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [values, setValues] = useState<OnboardingValues>(EMPTY_VALUES);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -84,6 +89,7 @@ export function OnboardingWizard({ sections }: { sections: OnboardingSection[] }
   function goTo(nextIndex: number) {
     setErrors({});
     setFormError(null);
+    setDirection(nextIndex >= index ? "forward" : "back");
     setIndex(nextIndex);
     // The heading changes but the scroll position does not, so on a short
     // viewport the next step can open already scrolled past its own title.
@@ -171,12 +177,29 @@ export function OnboardingWizard({ sections }: { sections: OnboardingSection[] }
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <OnboardingProgress
-        steps={steps}
-        currentIndex={index}
-        onStepSelect={(target) => goTo(target)}
-      />
+    <div className="lg:grid lg:grid-cols-[12rem_1fr] lg:gap-14">
+      {/*
+        One stepper, rendered in the orientation that suits the width. Each is
+        display:none at the other breakpoint, so only ever one is in the
+        accessibility tree - two nav landmarks with the same label would be
+        worse than none.
+      */}
+      <div className="mb-8 lg:hidden">
+        <OnboardingProgress
+          steps={steps}
+          currentIndex={index}
+          onStepSelect={(target) => goTo(target)}
+        />
+      </div>
+
+      <div className="hidden lg:sticky lg:top-12 lg:block lg:self-start">
+        <OnboardingProgress
+          steps={steps}
+          currentIndex={index}
+          onStepSelect={(target) => goTo(target)}
+          orientation="vertical"
+        />
+      </div>
 
       {/*
         Keyed on the step so the enter animation replays on each change. The
@@ -184,7 +207,15 @@ export function OnboardingWizard({ sections }: { sections: OnboardingSection[] }
         and anything longer than a couple of hundred milliseconds becomes a
         delay rather than a transition.
       */}
-      <div key={step.id} className="animate-in duration-200 fade-in-0 slide-in-from-right-2">
+      <div
+        key={step.id}
+        className={cn(
+          "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200",
+          direction === "forward"
+            ? "motion-safe:slide-in-from-right-3"
+            : "motion-safe:slide-in-from-left-3",
+        )}
+      >
         <StepShell
           stepNumber={index + 1}
           stepCount={steps.length}

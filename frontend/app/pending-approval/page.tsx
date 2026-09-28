@@ -57,10 +57,26 @@ export default async function PendingApprovalPage() {
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="border-b border-border/60">
+      {/*
+        The same opt-out the landing, auth and onboarding routes carry - see
+        the body::before rule in globals.css. Without it this page picked up
+        the global three-radial ambient wash, tinted with --gradient-from /
+        --gradient-to, which is where the teal and blue zones came from.
+      */}
+      <div data-ambient="off" hidden />
+
+      {/*
+        Transparent, matching the other signed-out routes: no fill and no rule,
+        so the controls read as floating over the page rather than as a navbar
+        with the page starting beneath it.
+      */}
+      <header>
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-5 sm:px-8">
-          <Link href="/" className="flex items-center gap-2 font-bold">
-            <ShieldCheck className="size-5 text-primary" />
+          <Link
+            href="/"
+            className="flex items-center gap-2 rounded-lg text-sm font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            <ShieldCheck className="size-5 text-primary" aria-hidden />
             <span>ProctorAI</span>
           </Link>
           <ThemeToggle />
