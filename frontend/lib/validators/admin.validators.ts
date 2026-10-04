@@ -5,7 +5,9 @@ import {
   DARK_THEMES,
   FONTS,
   GRADIENTS,
+  HEADING_FONTS,
   LIGHT_THEMES,
+  MOTIONS,
 } from "@/lib/types/settings";
 
 const uuid = z.uuid("Invalid id");
@@ -254,6 +256,8 @@ export const appSettingsSchema = z
     accent: z.enum(idsOf(ACCENTS)).optional(),
     gradient: z.enum(idsOf(GRADIENTS)).optional(),
     font: z.enum(idsOf(FONTS)).optional(),
+    heading_font: z.enum(idsOf(HEADING_FONTS)).optional(),
+    motion: z.enum(idsOf(MOTIONS)).optional(),
   })
   .refine((value) => Object.values(value).some((v) => v !== undefined), {
     message: "No settings were provided",

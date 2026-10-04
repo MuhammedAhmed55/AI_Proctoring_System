@@ -3,7 +3,7 @@ import "./globals.css";
 
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
-import { FONT_CLASS, geistMono } from "@/lib/fonts";
+import { FONT_CLASS, HEADING_FONT_CLASS, geistMono } from "@/lib/fonts";
 import { getAppSettings } from "@/lib/services/settings.service";
 
 export const metadata: Metadata = {
@@ -22,7 +22,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${FONT_CLASS[settings.font]} ${geistMono.variable} h-full antialiased`}
+      className={`${FONT_CLASS[settings.font]} ${HEADING_FONT_CLASS[settings.heading_font]} ${geistMono.variable} h-full antialiased`}
       // Only the light/dark class is applied by next-themes on the client;
       // everything below comes from the server and matches on both sides.
       data-light-theme={settings.light_theme}
@@ -30,6 +30,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       data-accent={settings.accent}
       data-gradient={settings.gradient}
       data-font={settings.font}
+      data-heading-font={settings.heading_font}
+      data-motion={settings.motion}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">

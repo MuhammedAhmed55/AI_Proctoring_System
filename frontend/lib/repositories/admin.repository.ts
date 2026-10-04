@@ -247,16 +247,27 @@ export const adminRepository = {
       accent?: string;
       gradient?: string;
       font?: string;
+      heading_font?: string;
+      motion?: string;
     },
   ) {
-    return supabase
-      .rpc("admin_update_app_settings", {
-        p_light_theme: values.light_theme ?? null,
-        p_dark_theme: values.dark_theme ?? null,
-        p_accent: values.accent ?? null,
-        p_gradient: values.gradient ?? null,
-        p_font: values.font ?? null,
-      })
-      .single();
+    // Only the fields actually being changed are sent. The function coalesces
+    // a null argument to the stored value, so passing nulls was always
+    // redundant — but it is not harmless: PostgREST resolves an RPC by the
+    // exact set of argument NAMES in the body, so naming every parameter makes
+    // every save depend on the newest signature. A deployment one migration
+    // behind would then fail to change its theme, which has nothing to do with
+    // the settings that migration added. Omitted parameters fall back to their
+    // SQL defaults, so this matches both the old and the new signature.
+    const args: Record<string, string> = {};
+    if (values.light_theme) args.p_light_theme = values.light_theme;
+    if (values.dark_theme) args.p_dark_theme = values.dark_theme;
+    if (values.accent) args.p_accent = values.accent;
+    if (values.gradient) args.p_gradient = values.gradient;
+    if (values.font) args.p_font = values.font;
+    if (values.heading_font) args.p_heading_font = values.heading_font;
+    if (values.motion) args.p_motion = values.motion;
+
+    return supabase.rpc("admin_update_app_settings", args).single();
   },
 };

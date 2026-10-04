@@ -30,7 +30,13 @@ async function readAppSettings(): Promise<AppSettings> {
   try {
     const { data, error } = await publicClient()
       .from("app_settings")
-      .select("light_theme, dark_theme, accent, gradient, font")
+      // `*` rather than a column list, deliberately. Naming a column that does
+      // not exist yet fails the whole request, so a deployment running the app
+      // before migration 035 is applied would lose its theme entirely rather
+      // than just the two new settings. normalizeSettings() fills in whatever
+      // is absent, so the older shape degrades to "no display font, standard
+      // motion" instead of to the default theme.
+      .select("*")
       .eq("id", true)
       .maybeSingle();
 

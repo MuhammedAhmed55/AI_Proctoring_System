@@ -76,6 +76,20 @@ function toFriendlyError(message: string): string {
   if (lower.includes("app_settings_") && lower.includes("valid")) {
     return "That appearance option is not recognised.";
   }
+  // PostgREST resolves an RPC by its argument names, so a function the
+  // application has outgrown reads as "not found" rather than as a signature
+  // mismatch. Naming the migration is the only useful thing to say here — the
+  // generic message sends someone looking for a bug that is not in the code.
+  if (
+    (lower.includes("could not find the function") ||
+      lower.includes("function public.admin_update_app_settings")) &&
+    lower.includes("admin_update_app_settings")
+  ) {
+    return (
+      "The appearance settings function in the database is out of date. Apply " +
+      "supabase/migrations/035_appearance_themes_fonts_motion.sql, then try again."
+    );
+  }
   if (lower.includes("only student or teacher can be created")) {
     return "Only students and teachers can be created here.";
   }

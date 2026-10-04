@@ -20,7 +20,10 @@ export function Section({ title, description, action, children, className }: Sec
     <section className={cn("flex min-w-0 flex-col gap-3", className)}>
       <div className="flex items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 className="text-sm font-semibold tracking-tight">{title}</h2>
+          {/* font-sans overrides the global display face for h2: these are
+              structural labels at 14px inside dense console pages, and a display
+              serif at that size is a legibility cost with no editorial gain. */}
+          <h2 className="font-sans text-sm font-semibold tracking-tight">{title}</h2>
           {description && (
             <p className="truncate text-xs text-muted-foreground">{description}</p>
           )}

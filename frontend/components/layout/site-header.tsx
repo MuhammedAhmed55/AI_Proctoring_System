@@ -58,11 +58,14 @@ function NavLink({
   href,
   label,
   onClick,
+  underline,
   className,
 }: {
   href: string;
   label: string;
   onClick?: () => void;
+  /** The hover rule. On in the bar, off in the mobile sheet — see below. */
+  underline?: boolean;
   className?: string;
 }) {
   return (
@@ -70,11 +73,26 @@ function NavLink({
       href={href}
       onClick={onClick}
       className={cn(
-        "rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors duration-(--duration-fast) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
+        "group/nav relative rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors duration-(--duration-fast) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
         className,
       )}
     >
       {label}
+      {underline && (
+        // Scaled rather than grown: a transform is composited, so the rule
+        // arrives on the same tokens the tab indicator uses without asking the
+        // browser to lay the header out again on every hover. origin-left makes
+        // it read as the line being drawn in, left to right.
+        <span
+          aria-hidden
+          className={cn(
+            "absolute inset-x-3 bottom-1 h-0.5 origin-left scale-x-0 rounded-full bg-primary",
+            "transition-transform duration-(--duration-base) ease-(--ease-entrance)",
+            "group-hover/nav:scale-x-100 group-focus-visible/nav:scale-x-100",
+            "motion-reduce:transition-none",
+          )}
+        />
+      )}
     </a>
   );
 }
@@ -120,9 +138,12 @@ export function SiteHeader() {
           <span className="text-[15px] font-semibold tracking-tight">ProctorAI</span>
         </Link>
 
+        {/* The rule is a bar-only treatment. In the sheet these are full-width
+            stacked rows, where a short line under the label reads as an
+            underlined word rather than as navigation. */}
         <nav className="hidden items-center justify-center gap-0.5 md:flex">
           {NAV_LINKS.map((link) => (
-            <NavLink key={link.href} href={link.href} label={link.label} />
+            <NavLink key={link.href} href={link.href} label={link.label} underline />
           ))}
         </nav>
 

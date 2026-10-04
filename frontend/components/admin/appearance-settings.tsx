@@ -12,7 +12,9 @@ import {
   DARK_THEMES,
   FONTS,
   GRADIENTS,
+  HEADING_FONTS,
   LIGHT_THEMES,
+  MOTIONS,
   type AppSettings,
 } from "@/lib/types/settings";
 
@@ -118,6 +120,20 @@ export function AppearanceSettings({ settings }: { settings: AppSettings }) {
         selected={current.font}
         busy={busy("font")}
         onSelect={(id) => save({ font: id as AppSettings["font"] }, "Font")}
+      />
+
+      <HeadingFontPicker
+        selected={current.heading_font}
+        busy={busy("heading_font")}
+        onSelect={(id) =>
+          save({ heading_font: id as AppSettings["heading_font"] }, "Heading font")
+        }
+      />
+
+      <MotionPicker
+        selected={current.motion}
+        busy={busy("motion")}
+        onSelect={(id) => save({ motion: id as AppSettings["motion"] }, "Motion")}
       />
     </div>
   );
@@ -469,6 +485,162 @@ function FontPicker({
                   <Check className="size-3" strokeWidth={3} aria-hidden />
                 </span>
               )}
+            </label>
+          );
+        })}
+      </div>
+    </FieldBlock>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Heading font                                                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The display face, chosen separately from the body font.
+ *
+ * Each sample is set in the face it names, at heading size — a specimen of the
+ * alphabet would show the typeface but not the decision. "Match body font" is
+ * first because it is the default and, for a dense administrative product,
+ * often the right answer.
+ */
+function HeadingFontPicker({
+  selected,
+  busy,
+  onSelect,
+}: {
+  selected: string;
+  busy: boolean;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <FieldBlock
+      title="Heading font"
+      description="Used for page titles, section headlines and card titles. Body text, tables and forms keep the font above, so a display face never has to stay readable at 13px."
+      busy={busy}
+    >
+      <div role="radiogroup" aria-label="Heading font" className="grid gap-2 sm:grid-cols-2">
+        {HEADING_FONTS.map((font) => {
+          const active = font.id === selected;
+          return (
+            <label
+              key={font.id}
+              className={cn(
+                "flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2.5 transition-colors",
+                "has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+                active ? "border-primary" : "border-border hover:border-primary/40",
+              )}
+            >
+              <input
+                type="radio"
+                name="heading-font"
+                value={font.id}
+                checked={active}
+                disabled={busy}
+                onChange={() => onSelect(font.id)}
+                className="sr-only"
+              />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                {/* data-heading-font on the row re-points --font-display for
+                    this subtree, so font-heading genuinely resolves to that
+                    family instead of the one currently applied globally. */}
+                <span
+                  data-heading-font={font.id}
+                  className="truncate font-heading text-xl leading-tight font-medium"
+                >
+                  {font.label}
+                </span>
+                <span className="truncate text-xs text-muted-foreground">{font.description}</span>
+              </span>
+              {active && (
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <Check className="size-3" strokeWidth={3} aria-hidden />
+                </span>
+              )}
+            </label>
+          );
+        })}
+      </div>
+    </FieldBlock>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion                                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * How much the interface moves.
+ *
+ * Each option carries a working sample rather than a description alone: the
+ * bar reads the duration and easing tokens that option sets, so hovering an
+ * option shows what choosing it would feel like. A written promise about
+ * motion is the one kind of setting you cannot evaluate by reading it.
+ */
+function MotionPicker({
+  selected,
+  busy,
+  onSelect,
+}: {
+  selected: string;
+  busy: boolean;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <FieldBlock
+      title="Motion"
+      description="Applies to transitions across the whole application. It can only reduce motion — anyone whose system asks for less motion already gets it, whatever is set here."
+      busy={busy}
+    >
+      <div role="radiogroup" aria-label="Motion" className="grid gap-3 sm:grid-cols-3">
+        {MOTIONS.map((motion) => {
+          const active = motion.id === selected;
+          return (
+            <label
+              key={motion.id}
+              data-motion={motion.id}
+              className={cn(
+                "group flex cursor-pointer flex-col gap-2.5 rounded-lg border p-3 transition-colors",
+                "has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+                active ? "border-primary" : "border-border hover:border-primary/40",
+              )}
+            >
+              <input
+                type="radio"
+                name="motion"
+                value={motion.id}
+                checked={active}
+                disabled={busy}
+                onChange={() => onSelect(motion.id)}
+                className="sr-only"
+              />
+
+              {/* The sample. It moves on the option's own tokens, so the
+                  movement IS the setting rather than an imitation of it. */}
+              <span aria-hidden className="block h-8 rounded-md bg-muted p-1.5">
+                <span className="flex h-full w-full items-center">
+                  <span
+                    className={cn(
+                      "block h-1.5 w-1/3 rounded-full bg-primary",
+                      "transition-[translate,width] duration-(--duration-base) ease-(--ease-entrance)",
+                      "group-hover:w-2/3 group-hover:translate-x-1/2",
+                    )}
+                  />
+                </span>
+              </span>
+
+              <span className="flex items-center justify-between gap-1">
+                <span className="truncate text-xs font-medium">{motion.label}</span>
+                {active && (
+                  <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                    <Check className="size-2.5" strokeWidth={3} aria-hidden />
+                  </span>
+                )}
+              </span>
+              <span className="text-[11px] leading-relaxed text-muted-foreground text-pretty">
+                {motion.description}
+              </span>
             </label>
           );
         })}
