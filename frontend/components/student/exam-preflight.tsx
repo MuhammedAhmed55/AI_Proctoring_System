@@ -441,7 +441,11 @@ function Panel({
   return (
     <section className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:p-6">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        {/* h1, not h2. Exactly one Panel is on screen per preflight stage and
+            nothing sits above it, so this is the page's heading — as h2 the
+            whole screen had no h1 at all and started the document outline at
+            level two, the only page in the app that did. */}
+        <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
         <p className="text-sm text-muted-foreground text-pretty">{description}</p>
       </div>
       {children}

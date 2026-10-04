@@ -15,7 +15,7 @@ import { PREVIEW_FONT_CLASSES } from "@/lib/fonts";
 import { requireRole } from "@/lib/services/session.service";
 import { getAppSettings } from "@/lib/services/settings.service";
 
-export const metadata: Metadata = { title: "Settings — ProctorAI Admin" };
+export const metadata: Metadata = { title: "Settings · Admin" };
 
 /**
  * Appearance is global: theme presets, accent, gradient, and font live in

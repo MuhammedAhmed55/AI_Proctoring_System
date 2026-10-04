@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, FileBarChart } from "lucide-react";
@@ -13,7 +14,33 @@ import { teacherService } from "@/lib/services/teacher.service";
 import { AuthServiceError } from "@/lib/services/auth.service";
 import { effectiveTestStatus } from "@/lib/types/teacher";
 
-export const metadata: Metadata = { title: "Exam analytics — ProctorAI Teacher" };
+/**
+ * The exam's own title for the tab, read once per request and shared with the
+ * page through cache(). Previously every exam's analytics opened a tab reading
+ * "Exam analytics", which is exactly the case where the name matters: these
+ * are compared against each other.
+ */
+const loadTest = cache(async (id: string) => {
+  const profile = await requireRole("TEACHER");
+  const supabase = await createClient();
+  try {
+    return await teacherService.getTest(supabase, id, profile.id);
+  } catch (error) {
+    if (error instanceof AuthServiceError) return null;
+    throw error;
+  }
+});
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const test = await loadTest(id);
+  if (!test) return { title: "Exam analytics · Teacher" };
+  return { title: `${test.title} analytics · Teacher` };
+}
 
 /**
  * One exam's own analytics.
@@ -44,7 +71,12 @@ export default async function TeacherExamAnalyticsPage({
     throw error;
   }
 
-  const test = await teacherService.getTest(supabase, id, profile.id);
+  const test = await loadTest(id);
+  // getExamAnalytics above has already refused a test that is not this
+  // teacher's, so this is belt and braces — and it is what narrows the type
+  // for the rest of the page.
+  if (!test) notFound();
+
   const allResults = await teacherService.listResults(supabase, profile.id);
   const attempts = allResults.filter((row) => row.test?.id === id);
   const reviews = await teacherService.listAttemptReviews(

@@ -13,7 +13,7 @@ import type {
   Subject,
 } from "@/lib/types/admin";
 
-export const metadata: Metadata = { title: "Subjects — ProctorAI Admin" };
+export const metadata: Metadata = { title: "Subjects · Admin" };
 
 export default async function SubjectsPage({
   searchParams,

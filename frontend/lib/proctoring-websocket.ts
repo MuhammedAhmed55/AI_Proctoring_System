@@ -60,12 +60,44 @@ export interface ProctoringHandlers {
 // a dropped frame or two matters less than a long unmonitored gap.
 const RETRY_DELAYS = [1000, 2000, 4000, 8000, 15000];
 
+/**
+ * How long a socket may sit in CONNECTING before we give up on it.
+ *
+ * A refused connection fails fast and reconnects on its own. A connection to a
+ * host that accepts the packet and never answers does not fail at all — it
+ * stays in CONNECTING until the OS times out, which on Windows is over a
+ * minute and in practice meant an entire exam proctored by a socket that never
+ * opened, with the panel showing "Connecting…" the whole way through and no
+ * retry ever scheduled, because onclose never fired.
+ *
+ * Eight seconds is far longer than a healthy local or LAN handshake needs, and
+ * short enough that the retry loop starts doing its job while the exam still
+ * has most of its time left.
+ */
+const CONNECT_TIMEOUT_MS = 8000;
+
 export class ProctoringSocket {
   private socket: WebSocket | null = null;
   private retries = 0;
   private closedByUs = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Cleared the moment the handshake completes, or the socket is discarded. */
+  private connectTimer: ReturnType<typeof setTimeout> | null = null;
   private fps = 5;
+  /**
+   * Incremented by close() and by each connect(). An async connect() that was
+   * superseded while it awaited the token compares this against the value it
+   * captured and abandons itself.
+   *
+   * Without it there is a live race: connect() awaits getToken(), the caller
+   * unmounts and calls close(), and the suspended connect() then resumes and
+   * opens a socket that nothing holds a reference to and nothing will ever
+   * close. React re-runs the owning effect on a StrictMode remount and
+   * whenever the stream or the enabled flag changes, so the window is hit in
+   * normal use — each time leaking an authenticated proctoring session on the
+   * server for the rest of the exam.
+   */
+  private epoch = 0;
 
   constructor(
     private readonly url: string,
@@ -84,9 +116,18 @@ export class ProctoringSocket {
 
   async connect(): Promise<void> {
     this.closedByUs = false;
+    // A second connect() supersedes the first, and any socket still held is
+    // abandoned rather than left running alongside the new one.
+    const generation = ++this.epoch;
+    this.discardSocket();
     this.handlers.onState?.(this.retries === 0 ? "connecting" : "reconnecting");
 
     const token = await this.getToken();
+    // Everything from here is the other side of an await: close() or another
+    // connect() may have happened in between, and opening a socket now would
+    // orphan it.
+    if (generation !== this.epoch || this.closedByUs) return;
+
     if (!token) {
       // Without a session there is nothing to authorise; retrying would just
       // fail identically.
@@ -105,13 +146,32 @@ export class ProctoringSocket {
     socket.binaryType = "arraybuffer";
     this.socket = socket;
 
+    /** True only while this socket is still the one the instance owns. */
+    const current = () => this.socket === socket && generation === this.epoch;
+
+    // A handshake that never completes is indistinguishable from a working
+    // connection as far as the socket's own events are concerned, so it needs
+    // its own clock.
+    this.connectTimer = setTimeout(() => {
+      if (!current() || socket.readyState === WebSocket.OPEN) return;
+      this.handlers.onError?.(
+        "The proctoring service did not respond. Retrying — your exam is not affected.",
+      );
+      this.discardSocket();
+      this.scheduleRetry();
+    }, CONNECT_TIMEOUT_MS);
+
     socket.onopen = () => {
+      this.clearConnectTimer();
       // The token goes in the first message rather than the URL: URLs end up
       // in server logs and browser history, access tokens should not.
       socket.send(JSON.stringify({ token }));
     };
 
     socket.onmessage = (event) => {
+      // A superseded socket must not keep driving the UI: its analysis frames
+      // describe a session the component has already moved on from.
+      if (!current()) return;
       if (typeof event.data !== "string") return;
       let message: { type?: string; data?: unknown };
       try {
@@ -154,6 +214,10 @@ export class ProctoringSocket {
     };
 
     socket.onclose = (event) => {
+      // Only the socket we still own may clear the reference or trigger a
+      // retry — otherwise a late close from a discarded socket would null out
+      // its replacement and start a second reconnection loop.
+      if (!current()) return;
       this.socket = null;
       if (this.closedByUs) {
         this.handlers.onState?.("closed");
@@ -176,10 +240,37 @@ export class ProctoringSocket {
 
   private scheduleRetry(): void {
     if (this.closedByUs) return;
+    // Replacing the handle without clearing it left the previous timer to fire
+    // as well, so two reconnection chains could run at once and each failure
+    // would double the number of attempts.
+    if (this.retryTimer) clearTimeout(this.retryTimer);
     this.handlers.onState?.("reconnecting");
     const delay = RETRY_DELAYS[Math.min(this.retries, RETRY_DELAYS.length - 1)];
     this.retries += 1;
     this.retryTimer = setTimeout(() => void this.connect(), delay);
+  }
+
+  /**
+   * Detaches and closes whatever socket is currently held.
+   *
+   * The handlers are cleared first: a close() triggers onclose, and a socket
+   * being deliberately discarded must not be allowed to report a state change
+   * or schedule a reconnection on its way out.
+   */
+  private discardSocket(): void {
+    this.clearConnectTimer();
+    const socket = this.socket;
+    if (!socket) return;
+    this.socket = null;
+    socket.onopen = null;
+    socket.onmessage = null;
+    socket.onclose = null;
+    socket.onerror = null;
+    try {
+      socket.close(1000, "superseded");
+    } catch {
+      // Already closing or closed.
+    }
   }
 
   /**
@@ -212,16 +303,33 @@ export class ProctoringSocket {
     this.socket.send(blob);
   }
 
+  private clearConnectTimer(): void {
+    if (this.connectTimer) clearTimeout(this.connectTimer);
+    this.connectTimer = null;
+  }
+
   close(): void {
     this.closedByUs = true;
+    this.clearConnectTimer();
+    // Bumping the epoch is what makes this safe against a connect() currently
+    // suspended on its token fetch: when it resumes it sees a newer epoch and
+    // returns without opening anything.
+    this.epoch += 1;
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = null;
-    try {
-      this.socket?.close(1000, "exam ended");
-    } catch {
-      // Already gone.
-    }
+    const socket = this.socket;
     this.socket = null;
+    if (socket) {
+      socket.onopen = null;
+      socket.onmessage = null;
+      socket.onclose = null;
+      socket.onerror = null;
+      try {
+        socket.close(1000, "exam ended");
+      } catch {
+        // Already gone.
+      }
+    }
     this.handlers.onState?.("closed");
   }
 }

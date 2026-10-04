@@ -17,7 +17,7 @@ import {
 } from "@/lib/services/teacher-analytics";
 import { effectiveTestStatus } from "@/lib/types/teacher";
 
-export const metadata: Metadata = { title: "Analytics — ProctorAI Teacher" };
+export const metadata: Metadata = { title: "Analytics · Teacher" };
 
 export default async function TeacherAnalyticsPage() {
   const profile = await requireRole("TEACHER");

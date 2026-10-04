@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -13,7 +14,32 @@ import { StudentSubjectOverride } from "@/components/admin/student-subject-overr
 import type { StudentSubjectRow } from "@/lib/types/admin";
 import { AuthServiceError } from "@/lib/services/auth.service";
 
-export const metadata: Metadata = { title: "User details — ProctorAI Admin" };
+/**
+ * The record, read once per request and shared with generateMetadata by
+ * React's cache(). A missing row and an RLS denial both surface as null here —
+ * the caller must not be able to tell which, and the page must not half-render.
+ */
+const loadUser = cache(async (id: string) => {
+  const supabase = await createClient();
+  try {
+    return await adminService.getUserDetail(supabase, id);
+  } catch (error) {
+    if (error instanceof AuthServiceError) return null;
+    throw error;
+  }
+});
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const detail = await loadUser(id);
+  if (!detail) return { title: "User not found · Admin" };
+  const name = detail.profile.full_name || detail.profile.email;
+  return { title: `${name} · Admin` };
+}
 
 function Row({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -34,15 +60,8 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   const supabase = await createClient();
 
-  let detail;
-  try {
-    detail = await adminService.getUserDetail(supabase, id);
-  } catch (error) {
-    // A missing row and an RLS denial both surface as "not found" here —
-    // don't leak which, and don't render a broken page.
-    if (error instanceof AuthServiceError) notFound();
-    throw error;
-  }
+  const detail = await loadUser(id);
+  if (!detail) notFound();
 
   const { profile, student, teacher } = detail;
 

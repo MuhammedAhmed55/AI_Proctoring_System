@@ -9,7 +9,7 @@ import { requireRole } from "@/lib/services/session.service";
 import { teacherService } from "@/lib/services/teacher.service";
 import { effectiveTestStatus } from "@/lib/types/teacher";
 
-export const metadata: Metadata = { title: "My sections — ProctorAI Teacher" };
+export const metadata: Metadata = { title: "My sections · Teacher" };
 
 export default async function TeacherSectionsPage() {
   const profile = await requireRole("TEACHER");
@@ -71,7 +71,7 @@ export default async function TeacherSectionsPage() {
                       <td className="px-4 py-3">
                         <Link
                           href={`/teacher/sections/${a.section_id}`}
-                          className="rounded-md font-medium outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                          className="relative rounded-md font-medium outline-none after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                         >
                           Section {a.section_name}
                         </Link>

@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/services/session.service";
 import { studentService } from "@/lib/services/student.service";
 
-export const metadata: Metadata = { title: "Notifications — ProctorAI Student" };
+export const metadata: Metadata = { title: "Notifications · Student" };
 
 export default async function StudentNotificationsPage() {
   await requireRole("STUDENT");

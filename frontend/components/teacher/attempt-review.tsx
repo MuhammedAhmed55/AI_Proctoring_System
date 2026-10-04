@@ -683,8 +683,11 @@ function Violations({ grouped }: { grouped: [string, ProctoringEventRow[]][] }) 
                         key={`${event.occurred_at}-${eventIndex}`}
                         className="transition-colors duration-(--duration-fast) hover:bg-muted/40"
                       >
-                        <td className="py-2.5 pr-3 font-mono text-xs whitespace-nowrap text-muted-foreground">
-                          {formatDateTime(event.occurred_at)}
+                        <td className="py-2.5 pr-3">
+                          <EventWhen
+                            at={event.occurred_at}
+                            durationSeconds={event.duration_seconds}
+                          />
                         </td>
                         <td className="py-2.5 pr-3 text-right text-xs tabular-nums text-muted-foreground">
                           {event.duration_seconds === null
@@ -721,6 +724,56 @@ function Violations({ grouped }: { grouped: [string, ProctoringEventRow[]][] }) 
       </div>
 
       <ReviewNotice />
+    </div>
+  );
+}
+
+/**
+ * When an event ran, as a range: "20:26:14 → 20:26:16".
+ *
+ * Seconds matter here in a way they do nowhere else in the product. A phone
+ * detection can last 1.6 seconds, and the shared formatDateTime rounds to the
+ * minute — which told a teacher the event happened sometime inside a
+ * sixty-second window and left them to find it. The end is derived from the
+ * measured duration rather than stored alongside it, so the start, the end and
+ * the duration can never contradict each other.
+ */
+function EventWhen({
+  at,
+  durationSeconds,
+}: {
+  at: string;
+  durationSeconds: number | null;
+}) {
+  const start = new Date(at);
+  const end =
+    durationSeconds === null ? null : new Date(start.getTime() + durationSeconds * 1000);
+
+  const clock = (date: Date) =>
+    date.toLocaleTimeString(undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="font-mono text-xs whitespace-nowrap">
+        {clock(start)}
+        {end && (
+          <>
+            <span className="px-1 text-muted-foreground/60">&rarr;</span>
+            {clock(end)}
+          </>
+        )}
+      </span>
+      <span className="text-[11px] whitespace-nowrap text-muted-foreground">
+        {start.toLocaleDateString(undefined, {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        })}
+      </span>
     </div>
   );
 }

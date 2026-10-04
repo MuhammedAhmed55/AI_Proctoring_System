@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/services/session.service";
 import { teacherService } from "@/lib/services/teacher.service";
 
-export const metadata: Metadata = { title: "Results — ProctorAI Teacher" };
+export const metadata: Metadata = { title: "Results · Teacher" };
 
 export default async function TeacherResultsPage({
   searchParams,

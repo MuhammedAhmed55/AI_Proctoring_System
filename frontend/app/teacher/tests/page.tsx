@@ -11,7 +11,7 @@ import { requireRole } from "@/lib/services/session.service";
 import { teacherService } from "@/lib/services/teacher.service";
 import { BookOpen } from "lucide-react";
 
-export const metadata: Metadata = { title: "Tests — ProctorAI Teacher" };
+export const metadata: Metadata = { title: "Tests · Teacher" };
 
 export default async function TeacherTestsPage() {
   const profile = await requireRole("TEACHER");

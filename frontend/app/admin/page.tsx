@@ -22,7 +22,7 @@ import { Section } from "@/components/shared/section";
 import { SystemOverview } from "@/components/shared/system-overview";
 import type { Profile } from "@/lib/types/auth";
 
-export const metadata: Metadata = { title: "Dashboard — ProctorAI Admin" };
+export const metadata: Metadata = { title: "Dashboard · Admin" };
 
 export default async function AdminDashboardPage() {
   const supabase = await createClient();

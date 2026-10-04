@@ -10,7 +10,7 @@ import { studentService } from "@/lib/services/student.service";
 import { percentage } from "@/lib/types/teacher";
 import { cn, formatDateTime } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Results — ProctorAI Student" };
+export const metadata: Metadata = { title: "Results · Student" };
 
 export default async function StudentResultsPage({
   searchParams,
@@ -79,7 +79,7 @@ export default async function StudentResultsPage({
                       <td className="px-4 py-3">
                         <a
                           href={`/student/results?attempt=${test.attempt_id}`}
-                          className="rounded-md font-medium outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                          className="relative rounded-md font-medium outline-none after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                         >
                           {test.title}
                         </a>

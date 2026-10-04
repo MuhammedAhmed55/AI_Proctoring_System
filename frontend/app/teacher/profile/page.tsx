@@ -10,7 +10,7 @@ import { requireRole } from "@/lib/services/session.service";
 import { teacherService } from "@/lib/services/teacher.service";
 import { formatDateTime } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Profile — ProctorAI Teacher" };
+export const metadata: Metadata = { title: "Profile · Teacher" };
 
 export default async function TeacherProfilePage() {
   const profile = await requireRole("TEACHER");

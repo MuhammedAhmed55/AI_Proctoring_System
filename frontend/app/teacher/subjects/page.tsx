@@ -7,7 +7,7 @@ import { requireRole } from "@/lib/services/session.service";
 import { teacherService } from "@/lib/services/teacher.service";
 import { effectiveTestStatus } from "@/lib/types/teacher";
 
-export const metadata: Metadata = { title: "My subjects — ProctorAI Teacher" };
+export const metadata: Metadata = { title: "My subjects · Teacher" };
 
 export default async function TeacherSubjectsPage() {
   const profile = await requireRole("TEACHER");

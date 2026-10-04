@@ -41,9 +41,11 @@ function FeatureRow({
     <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
       <Reveal className={cn("min-w-0", flip && "lg:order-2")}>
         <Eyebrow>{eyebrow}</Eyebrow>
-        <h3 className="mt-4 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
+        {/* h2: set at display size and the most important thing in the
+            block, so the markup should say so too. */}
+        <h2 className="mt-4 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
           {title}
-        </h3>
+        </h2>
         <p className="mt-4 text-muted-foreground text-pretty">{body}</p>
         <ul className="mt-6 flex flex-col gap-3">
           {points.map((point) => (

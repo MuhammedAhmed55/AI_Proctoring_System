@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  BellRing,
   CalendarClock,
   ClipboardCheck,
   FileBarChart,
@@ -12,7 +11,6 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { MetricCard } from "@/components/shared/metric-card";
 import { PageHeader } from "@/components/shared/page-header";
 import { Section } from "@/components/shared/section";
-import { SystemOverview } from "@/components/shared/system-overview";
 import { TestCard } from "@/components/student/student-tests";
 import { TestStatusBadge } from "@/components/teacher/test-status-badge";
 import { createClient } from "@/lib/supabase/server";
@@ -20,7 +18,7 @@ import { requireRole } from "@/lib/services/session.service";
 import { studentService } from "@/lib/services/student.service";
 import { formatWhen } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Dashboard — ProctorAI Student" };
+export const metadata: Metadata = { title: "Dashboard · Student" };
 
 export default async function StudentDashboardPage() {
   const profile = await requireRole("STUDENT");

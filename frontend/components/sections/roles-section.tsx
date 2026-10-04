@@ -60,7 +60,10 @@ export function RolesSection() {
               )}
             >
               <item.icon className="size-5 text-primary" strokeWidth={1.75} aria-hidden />
-              <h3 className="mt-3 text-sm font-medium">{item.role}</h3>
+              {/* h2, not h3: this band has no heading of its own, so these three are
+                  its top level. As h3 the page jumped straight from the hero h1
+                  to h3 with nothing in between. */}
+              <h2 className="mt-3 text-sm font-medium">{item.role}</h2>
               <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground text-pretty">
                 {item.body}
               </p>

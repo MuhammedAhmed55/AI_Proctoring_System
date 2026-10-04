@@ -158,7 +158,7 @@ export function TestsTable({
         <div className="flex min-w-0 flex-col">
           <Link
             href={`/teacher/tests/${row.id}`}
-            className="truncate rounded-md font-medium outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="relative truncate rounded-md font-medium outline-none after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {row.title}
           </Link>

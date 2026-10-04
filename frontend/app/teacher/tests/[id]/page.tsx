@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BarChart3, Users } from "lucide-react";
@@ -21,7 +22,35 @@ import { teacherService } from "@/lib/services/teacher.service";
 import { AuthServiceError } from "@/lib/services/auth.service";
 import { effectiveTestStatus } from "@/lib/types/teacher";
 
-export const metadata: Metadata = { title: "Test — ProctorAI Teacher" };
+/**
+ * The test, read once per request.
+ *
+ * getTest re-checks ownership. Another teacher's test is invisible under RLS,
+ * so a guessed id is a 404 here rather than a leak that it exists. Returning
+ * null instead of throwing lets generateMetadata ask the same question without
+ * having to catch — and cache() means asking it twice costs one query.
+ */
+const loadTest = cache(async (id: string) => {
+  const profile = await requireRole("TEACHER");
+  const supabase = await createClient();
+  try {
+    return await teacherService.getTest(supabase, id, profile.id);
+  } catch (error) {
+    if (error instanceof AuthServiceError) return null;
+    throw error;
+  }
+});
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const test = await loadTest(id);
+  if (!test) return { title: "Test not found · Teacher" };
+  return { title: `${test.title} · ${test.subject?.code ?? "Test"}` };
+}
 
 /** Splits a stored timestamp back into the date and time inputs the form uses. */
 function splitSchedule(iso: string | null) {
@@ -43,15 +72,8 @@ export default async function TeacherTestPage({
   const profile = await requireRole("TEACHER");
   const supabase = await createClient();
 
-  // getTest re-checks ownership. Another teacher's test is invisible under RLS,
-  // so a guessed id is a 404 here rather than a leak that it exists.
-  let test;
-  try {
-    test = await teacherService.getTest(supabase, id, profile.id);
-  } catch (error) {
-    if (error instanceof AuthServiceError) notFound();
-    throw error;
-  }
+  const test = await loadTest(id);
+  if (!test) notFound();
 
   const [questions, settings, assignments, eligible] = await Promise.all([
     teacherService.listQuestions(supabase, id),

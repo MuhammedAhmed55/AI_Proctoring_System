@@ -17,7 +17,7 @@ import type {
 } from "@/lib/types/admin";
 import type { Profile } from "@/lib/types/auth";
 
-export const metadata: Metadata = { title: "Assignments — ProctorAI Admin" };
+export const metadata: Metadata = { title: "Assignments · Admin" };
 
 const TABS = ["teaching", "sections", "subjects"] as const;
 type TabId = (typeof TABS)[number];

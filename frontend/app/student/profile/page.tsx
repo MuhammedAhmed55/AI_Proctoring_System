@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/services/session.service";
 import { formatDateTime } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Profile — ProctorAI Student" };
+export const metadata: Metadata = { title: "Profile · Student" };
 
 export default async function StudentProfilePage() {
   const profile = await requireRole("STUDENT");

@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/services/session.service";
 import { studentService } from "@/lib/services/student.service";
 
-export const metadata: Metadata = { title: "Exam — ProctorAI" };
+export const metadata: Metadata = { title: "Exam in progress" };
 
 export default async function StudentAttemptPage({
   params,

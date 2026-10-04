@@ -5,11 +5,49 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { FONT_CLASS, HEADING_FONT_CLASS, geistMono } from "@/lib/fonts";
 import { getAppSettings } from "@/lib/services/settings.service";
+import { SITE, absoluteUrl } from "@/lib/site";
 
+/**
+ * Site-wide metadata.
+ *
+ * The description used to say the product monitors "face, audio, and browser
+ * activity". It does not listen: there is no audio capture anywhere in the
+ * pipeline, and the footer of the marketing page says so explicitly. A meta
+ * description is the first thing a search result and a shared link show, so
+ * that one word was the most widely-read false claim in the product.
+ *
+ * `metadataBase` is what makes every relative URL below — the social image,
+ * the canonical — resolve to an absolute one. Without it Next cannot build
+ * them and silently drops the lot.
+ */
 export const metadata: Metadata = {
-  title: "ProctorAI — AI-Powered Online Exam Proctoring",
-  description:
-    "ProctorAI monitors face, audio, and browser activity in real time so your team can run exams you can trust.",
+  metadataBase: new URL(SITE.url),
+  title: {
+    default: `${SITE.name} — ${SITE.tagline}`,
+    // Pages set only their own name; the suffix is applied here so it can
+    // never drift between one page and the next.
+    template: `%s — ${SITE.name}`,
+  },
+  description: SITE.description,
+  applicationName: SITE.name,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: SITE.name,
+    title: `${SITE.name} — ${SITE.tagline}`,
+    description: SITE.description,
+    url: absoluteUrl("/"),
+    locale: "en",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE.name} — ${SITE.tagline}`,
+    description: SITE.description,
+  },
+  // Crawling is decided in app/robots.ts rather than here. A root-level
+  // `robots: { index: false }` would also apply to the marketing page, which
+  // is the one page that must be indexable — and a page silently de-indexed by
+  // an inherited default is very hard to notice.
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

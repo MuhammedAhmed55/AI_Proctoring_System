@@ -5,7 +5,7 @@ import { AuthSplit } from "@/components/auth/auth-split";
 import { RegisterForm } from "@/components/auth/register-form";
 
 export const metadata: Metadata = {
-  title: "Create Account — ProctorAI",
+  title: "Create an account",
 };
 
 export default function RegisterPage() {

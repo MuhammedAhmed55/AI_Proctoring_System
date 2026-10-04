@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -23,7 +24,35 @@ import { studentService } from "@/lib/services/student.service";
 import { testAction } from "@/lib/types/student";
 import { formatDateTime, formatUntil } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Test — ProctorAI Student" };
+/**
+ * One read per request, shared by generateMetadata and the page body.
+ *
+ * React's cache() is what makes naming the test in the <title> free: without
+ * it, generating the title would run the same eligibility-scoped query a
+ * second time on every page view. Every tab for this route used to read
+ * "Test", which is the clearest sign metadata was never looked at.
+ */
+const loadTest = cache(async (id: string) => {
+  await requireRole("STUDENT");
+  const supabase = await createClient();
+  // getTest resolves from the eligible set, so a test this student cannot sit
+  // is simply absent — a guessed id is a 404, not a leak that it exists.
+  return studentService.getTest(supabase, id);
+});
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const test = await loadTest(id);
+  if (!test) return { title: "Test not found · Student" };
+  return {
+    title: `${test.title} · ${test.subject_code}`,
+    description: `Exam details and instructions for ${test.title}.`,
+  };
+}
 
 export default async function StudentTestPage({
   params,
@@ -31,12 +60,9 @@ export default async function StudentTestPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  await requireRole("STUDENT");
   const supabase = await createClient();
 
-  // getTest resolves from the eligible set, so a test this student cannot sit
-  // is simply absent — a guessed id is a 404, not a leak that it exists.
-  const test = await studentService.getTest(supabase, id);
+  const test = await loadTest(id);
   if (!test) notFound();
 
   const config = await studentService.getExamConfig(supabase, id);

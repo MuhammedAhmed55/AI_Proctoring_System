@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { adminService } from "@/lib/services/admin.service";
 import { cn, formatWhen } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Audit logs — ProctorAI Admin" };
+export const metadata: Metadata = { title: "Audit logs · Admin" };
 
 const PAGE_SIZE = 25;
 

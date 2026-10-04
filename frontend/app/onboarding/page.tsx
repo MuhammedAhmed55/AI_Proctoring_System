@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { onboardingService } from "@/lib/services/onboarding.service";
 
 export const metadata: Metadata = {
-  title: "Complete Your Profile — ProctorAI",
+  title: "Complete your profile",
 };
 
 export default async function OnboardingPage() {

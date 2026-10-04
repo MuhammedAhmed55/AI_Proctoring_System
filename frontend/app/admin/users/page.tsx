@@ -15,7 +15,7 @@ import type {
 } from "@/lib/types/admin";
 import type { AccountStatus, Role } from "@/lib/types/auth";
 
-export const metadata: Metadata = { title: "Users — ProctorAI Admin" };
+export const metadata: Metadata = { title: "Users · Admin" };
 
 const STATUSES: AccountStatus[] = [
   "ONBOARDING_REQUIRED",

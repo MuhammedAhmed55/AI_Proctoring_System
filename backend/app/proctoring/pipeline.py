@@ -205,34 +205,38 @@ class ProctoringPipeline:
         # Object detection is cheap enough to run here too, so the count is
         # real from the first frame. The violation engine is still not called,
         # so settling into your chair still cannot produce an event.
-        if self._calibrating:
-            state = self._pose.calibrate(face.yaw_degrees, face.pitch_degrees)
-            if self._should_run_objects():
-                self._last_objects = await asyncio.to_thread(
-                    self._objects.detect, bundle.objects
+        # Calibration measures a HEAD-POSE baseline. That is the only thing it
+        # is for, and so the only thing it may suppress.
+        #
+        # This used to return here, before the violation engine was ever
+        # called. The effect was that nothing could be detected while
+        # calibrating: a phone held up to the lens, a second person in the
+        # room, an empty chair — no event, no evidence frame, nothing in the
+        # report. And because a calibration that never reached READY was never
+        # ended, "while calibrating" could mean the entire exam. A student
+        # whose pose simply never solved was unmonitored from start to finish,
+        # with the panel reading "Setting up" the whole way through.
+        #
+        # None of those detections depend on the baseline. Only looking-away
+        # does, and that is the one signal held back below.
+        calibrating = self._calibrating
+        if calibrating:
+            self._pose.calibrate(face.yaw_degrees, face.pitch_degrees)
+            # Bounded in wall-clock time, not just in frames. Calibration.add()
+            # skips unsolvable frames without counting them, so a face the
+            # solver cannot read produces no progress and no failure — the
+            # deadline is what stops that running forever. Past it we proceed
+            # without a baseline, which degrades looking-away to being measured
+            # from zero rather than disabling every other detector.
+            if time.monotonic() > self._calibration_deadline:
+                logger.warning(
+                    "attempt %s: calibration window expired after %.0fs; "
+                    "continuing without a baseline",
+                    self.attempt_id,
+                    settings.CALIBRATION_WINDOW_SECONDS,
                 )
-            calib_objects = self._last_objects
-            return (
-                FrameResult(
-                    face_detected=face.face_detected,
-                    looking_away=False,
-                    direction="calibrating",
-                    person_count=calib_objects.person_count,
-                    objects=[
-                        {"label": o.label, "confidence": round(o.confidence, 3),
-                         "bbox": o.bbox}
-                        for o in calib_objects.objects
-                        if o.label != "person"
-                    ],
-                    face_available=face.available,
-                    objects_available=calib_objects.available,
-                    frame_index=self._frame_index,
-                    calibration=state.value,
-                    calibration_samples=self._pose.calibration.sample_count,
-                    debug=self._debug_payload(face, None, None),
-                ),
-                [],
-            )
+                self.end_calibration()
+                calibrating = False
 
         if not face.face_detected:
             # Losing the face invalidates the smoothing window: the angles
@@ -249,7 +253,9 @@ class ProctoringPipeline:
 
         opened, closed = self._engine.observe(
             face_detected=face.face_detected,
-            looking_away=pose.looking_away,
+            # The one signal that genuinely needs the baseline. Everything else
+            # below is judged from the first frame.
+            looking_away=False if calibrating else pose.looking_away,
             face_available=face.available,
             person_count=objects.person_count,
             objects_available=objects.available,
@@ -306,8 +312,8 @@ class ProctoringPipeline:
 
         result = FrameResult(
             face_detected=face.face_detected,
-            looking_away=pose.looking_away,
-            direction=pose.direction,
+            looking_away=False if calibrating else pose.looking_away,
+            direction="calibrating" if calibrating else pose.direction,
             person_count=objects.person_count,
             objects=[
                 {"label": o.label, "confidence": round(o.confidence, 3), "bbox": o.bbox}

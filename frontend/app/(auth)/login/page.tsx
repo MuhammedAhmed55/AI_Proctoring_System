@@ -5,7 +5,7 @@ import { AuthSplit } from "@/components/auth/auth-split";
 import { LoginForm } from "@/components/auth/login-form";
 
 export const metadata: Metadata = {
-  title: "Sign In — ProctorAI",
+  title: "Sign in",
 };
 
 export default function LoginPage() {

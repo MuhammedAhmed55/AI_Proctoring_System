@@ -139,6 +139,18 @@ class Settings(BaseSettings):
     # floor safe. Measured range for a hand-held phone on yolov8n at 960px is
     # roughly 0.25-0.60, so 0.70 was unreachable.
     PHONE_CONFIDENCE_THRESHOLD: float = 0.28
+    # COCO's `remote` is aliased to cell_phone because a phone held in the hand
+    # is often classed as one. The alias is useful and dangerous in equal
+    # measure: notepads, diaries, calculators and actual remotes are all small
+    # handheld rectangles. A real "cell phone" class hit is the model naming
+    # the object; a "remote" hit is an inference on our side, so it has to be
+    # much more confident before it is allowed to accuse anyone.
+    REMOTE_AS_PHONE_CONFIDENCE_THRESHOLD: float = 0.65
+    # Two boxes overlapping by at least this much are treated as one object,
+    # and the lower-confidence phone is dropped in favour of the stronger
+    # classification. Deliberately not 0.5: a notepad box and a book box over
+    # the same notepad do not align perfectly.
+    PHONE_OVERLAP_SUPPRESSION_IOU: float = 0.40
     BOOK_CONFIDENCE_THRESHOLD: float = 0.30
     LAPTOP_CONFIDENCE_THRESHOLD: float = 0.35
     # A whole person is large and easy - but only when fully in frame and

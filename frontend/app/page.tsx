@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+
 import { RevealFallback } from "@/components/marketing/reveal";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -9,6 +11,7 @@ import { ProctoringSection } from "@/components/sections/proctoring-section";
 import { ProductShowcaseSection } from "@/components/sections/product-showcase-section";
 import { RolesSection } from "@/components/sections/roles-section";
 import { SecuritySection } from "@/components/sections/security-section";
+import { SITE } from "@/lib/site";
 
 /**
  * The marketing page.
@@ -23,6 +26,19 @@ import { SecuritySection } from "@/components/sections/security-section";
  * honest, and both were doing the load-bearing credibility work on the old
  * page.
  */
+
+/**
+ * The only page that sets its own title rather than taking the template, since
+ * "ProctorAI — ProctorAI" is what the template would produce here. It is also
+ * the only indexable page: everything else either redirects to sign-in or is
+ * an authenticated console, which robots.ts states explicitly.
+ */
+export const metadata: Metadata = {
+  title: {
+    absolute: `${SITE.name} — ${SITE.tagline}`,
+  },
+  alternates: { canonical: "/" },
+};
 export default function Home() {
   return (
     <>

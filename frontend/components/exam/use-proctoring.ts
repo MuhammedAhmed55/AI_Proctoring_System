@@ -69,7 +69,19 @@ export function useProctoring({
     if (!enabled || !stream || !attemptId) return;
 
     stoppedRef.current = false;
-    const base = process.env.NEXT_PUBLIC_PROCTORING_WS_URL ?? "ws://localhost:8000";
+    // 127.0.0.1, not localhost, and the difference is not cosmetic.
+    //
+    // On Windows (and any dual-stack host) "localhost" resolves to ::1 before
+    // 127.0.0.1. uvicorn binds IPv4 only by default, so the IPv6 attempt goes
+    // nowhere. fetch() survives this because it falls back to the next address
+    // — which is why the backend looks reachable over HTTP — but WebSocket has
+    // no such fallback: it sits in CONNECTING until the OS gives up, which can
+    // be the whole exam. Measured in Chrome against this backend:
+    //   ws://localhost:8000  -> still CONNECTING after 5s
+    //   ws://127.0.0.1:8000  -> open immediately
+    // The symptom is a proctored exam that records nothing while the panel
+    // reads "Connecting…" from start to finish.
+    const base = process.env.NEXT_PUBLIC_PROCTORING_WS_URL ?? "ws://127.0.0.1:8000";
     const socket = new ProctoringSocket(
       `${base}/ws/proctoring/${attemptId}`,
       getToken,

@@ -12,7 +12,7 @@ import type {
   Semester,
 } from "@/lib/types/admin";
 
-export const metadata: Metadata = { title: "Academic — ProctorAI Admin" };
+export const metadata: Metadata = { title: "Academic structure · Admin" };
 
 export default async function AcademicPage() {
   const supabase = await createClient();

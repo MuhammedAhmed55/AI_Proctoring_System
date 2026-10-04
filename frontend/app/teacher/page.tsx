@@ -4,7 +4,6 @@ import {
   BookOpen,
   CalendarClock,
   ClipboardList,
-  FileEdit,
   Layers,
   MonitorPlay,
   Plus,
@@ -16,7 +15,6 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { MetricCard } from "@/components/shared/metric-card";
 import { PageHeader } from "@/components/shared/page-header";
 import { Section } from "@/components/shared/section";
-import { SystemOverview } from "@/components/shared/system-overview";
 import { TestStatusBadge } from "@/components/teacher/test-status-badge";
 import { IdentityCell } from "@/components/shared/user-avatar";
 import { createClient } from "@/lib/supabase/server";
@@ -25,7 +23,7 @@ import { teacherService } from "@/lib/services/teacher.service";
 import { effectiveTestStatus, percentage } from "@/lib/types/teacher";
 import { formatDateTime, formatUntil, formatWhen } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Dashboard — ProctorAI Teacher" };
+export const metadata: Metadata = { title: "Dashboard · Teacher" };
 
 export default async function TeacherDashboardPage() {
   const profile = await requireRole("TEACHER");

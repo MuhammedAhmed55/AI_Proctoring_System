@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Users } from "lucide-react";
@@ -14,7 +15,32 @@ import { teacherService } from "@/lib/services/teacher.service";
 import type { AccountStatus } from "@/lib/types/auth";
 import { formatDateTime } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Section — ProctorAI Teacher" };
+/**
+ * The teacher's assignments for this section, read once per request.
+ *
+ * Authorization, not presentation: a section this teacher was never assigned
+ * is not theirs to look at, whatever id lands in the URL. RLS would also stop
+ * the roster read, but answering "not found" here avoids leaking that the
+ * section exists at all. generateMetadata shares the result through cache(),
+ * so the check is not paid for twice.
+ */
+const loadSection = cache(async (id: string) => {
+  const profile = await requireRole("TEACHER");
+  const supabase = await createClient();
+  const assignments = await teacherService.listAssignments(supabase, profile.id);
+  return assignments.filter((a) => a.section_id === id);
+});
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const mine = await loadSection(id);
+  if (mine.length === 0) return { title: "Section not found · Teacher" };
+  return { title: `Section ${mine[0].section_name} · Teacher` };
+}
 
 export default async function TeacherSectionPage({
   params,
@@ -22,16 +48,9 @@ export default async function TeacherSectionPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const profile = await requireRole("TEACHER");
   const supabase = await createClient();
 
-  const assignments = await teacherService.listAssignments(supabase, profile.id);
-
-  // Authorization, not presentation: a section this teacher was never assigned
-  // is not theirs to look at, whatever id lands in the URL. RLS would also stop
-  // the roster read, but answering "not found" here avoids leaking that the
-  // section exists at all.
-  const mine = assignments.filter((a) => a.section_id === id);
+  const mine = await loadSection(id);
   if (mine.length === 0) notFound();
 
   const roster = await teacherService.listSectionRoster(supabase, id);

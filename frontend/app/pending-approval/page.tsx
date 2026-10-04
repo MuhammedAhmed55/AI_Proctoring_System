@@ -8,7 +8,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { getAuthState } from "@/lib/services/session.service";
 
 export const metadata: Metadata = {
-  title: "Account Status — ProctorAI",
+  title: "Account status",
 };
 
 const COPY = {

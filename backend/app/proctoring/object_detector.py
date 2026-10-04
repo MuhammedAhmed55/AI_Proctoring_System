@@ -90,14 +90,84 @@ OBJECT_EVENT_MAP: dict[str, str] = {
 }
 
 
-def _floor_for(label: str) -> float:
-    """The confidence a detection of this class must reach to be reported."""
+def _floor_for(label: str, raw_label: str | None = None) -> float:
+    """
+    The confidence a detection of this class must reach to be reported.
+
+    `remote` is held to a higher bar than a true `cell phone`. The alias exists
+    because a phone gripped in the hand is frequently classed as a remote, but
+    the inverse is just as true: every small handheld rectangle — a notepad, a
+    diary, a calculator, a TV remote — looks like one. A real "cell phone"
+    class hit is the model naming the object; a "remote" hit is us guessing it
+    meant a phone, and a guess that accuses a student should have to be a
+    confident one.
+    """
+    if raw_label == "remote":
+        return settings.REMOTE_AS_PHONE_CONFIDENCE_THRESHOLD
     return {
         "person": settings.PERSON_CONFIDENCE_THRESHOLD,
         "cell_phone": settings.PHONE_CONFIDENCE_THRESHOLD,
         "book": settings.BOOK_CONFIDENCE_THRESHOLD,
         "laptop": settings.LAPTOP_CONFIDENCE_THRESHOLD,
     }.get(label, settings.YOLO_CONFIDENCE_THRESHOLD)
+
+
+def _iou(a: list[int], b: list[int]) -> float:
+    """Intersection over union of two [x1, y1, x2, y2] boxes."""
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0, ix2 - ix1) * max(0, iy2 - iy1)
+    if inter == 0:
+        return 0.0
+    area_a = max(0, a[2] - a[0]) * max(0, a[3] - a[1])
+    area_b = max(0, b[2] - b[0]) * max(0, b[3] - b[1])
+    union = area_a + area_b - inter
+    return inter / union if union else 0.0
+
+
+def _suppress_overlapping_phones(objects: list["DetectedObject"]) -> list["DetectedObject"]:
+    """
+    Drop a phone that is really the same object as a higher-confidence book.
+
+    The model boxes one physical object once per class it is willing to
+    consider, and nothing downstream knows those boxes are the same thing. A
+    notepad held up to the camera came back as BOTH `book` at 0.81 and a
+    phone at 0.55, and both were reported — so a student holding a notebook was
+    recorded as holding a phone, at HIGH severity, with an evidence frame that
+    plainly shows a notebook.
+
+    Where the boxes overlap, the stronger classification is the one to believe.
+    Only phones are suppressed, and only by a strictly more confident
+    non-phone: a genuine phone resting on a book is two distinct boxes with
+    little overlap, and survives.
+    """
+    phones = [o for o in objects if o.label == "cell_phone"]
+    if not phones:
+        return objects
+
+    others = [o for o in objects if o.label not in ("cell_phone", "person")]
+    if not others:
+        return objects
+
+    suppressed: list[DetectedObject] = []
+    for phone in phones:
+        for other in others:
+            if other.confidence <= phone.confidence:
+                continue
+            if _iou(phone.bbox, other.bbox) >= settings.PHONE_OVERLAP_SUPPRESSION_IOU:
+                logger.info(
+                    "suppressed phone %.2f as %s %.2f (iou=%.2f) - same object",
+                    phone.confidence,
+                    other.label,
+                    other.confidence,
+                    _iou(phone.bbox, other.bbox),
+                )
+                suppressed.append(phone)
+                break
+
+    if not suppressed:
+        return objects
+    return [o for o in objects if o not in suppressed]
 
 
 @dataclass(frozen=True)
@@ -282,7 +352,7 @@ class ObjectDetector:
                 label = CLASS_MAP.get(raw_label)
                 if label is None:
                     continue
-                if confidence < _floor_for(label):
+                if confidence < _floor_for(label, raw_label):
                     continue
 
                 try:
@@ -296,6 +366,9 @@ class ObjectDetector:
                 objects.append(
                     DetectedObject(label=label, confidence=confidence, bbox=[x1, y1, x2, y2])
                 )
+
+        # One physical object must not be reported as two different things.
+        objects = _suppress_overlapping_phones(objects)
 
         if settings.PROCTORING_DEBUG:
             logger.debug(
